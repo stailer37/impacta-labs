@@ -1,0 +1,98 @@
+version: 2
+
+models:
+  - name: stg_stores
+    description: Lojas físicas.
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+
+  - name: stg_employees
+    description: Equipe das lojas (gerente e caixas).
+    columns:
+      - name: employee_id
+        data_tests: [unique, not_null]
+
+  - name: stg_customers
+    description: Estado atual de cada cliente. O histórico de loyalty_tier está no snapshot customers_snapshot.
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: loyalty_tier
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['Classic', 'Plus', 'Premium']
+
+  - name: stg_products
+    description: Catálogo de produtos.
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+
+  - name: stg_orders
+    description: Pedidos online (app e site).
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: channel
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['app', 'web']
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['shipped', 'delivered', 'canceled']
+      - name: customer_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
+
+  - name: stg_order_items
+    description: Itens dos pedidos online, com o valor líquido (quantidade x preço x (1 - desconto)).
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "cast(order_id as varchar) || '-' || cast(line_number as varchar)"
+    columns:
+      - name: order_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+
+  - name: stg_shipments
+    description: Entregas dos pedidos online, com o atraso em relação à data prometida.
+    columns:
+      - name: shipment_id
+        data_tests: [unique, not_null]
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: is_late
+        description: Entregue depois da data prometida. Falso enquanto o pacote está em trânsito.
+
+  - name: stg_pos_transactions
+    description: Itens vendidos no caixa das lojas, sem reprocessamentos duplicados.
+    columns:
+      - name: pos_line_id
+        data_tests: [unique, not_null]
+
+  - name: stg_app_events
+    description: >
+      Cliques do app sem as duplicatas dos reenvios. A bronze tem mais linhas que esta
+      tabela; a diferença é o número de eventos reenviados.
+    columns:
+      - name: event_id
+        description: Identificador do evento, gerado no app. Um reenvio repete o mesmo event_id.
+        data_tests: [unique, not_null]
+      - name: event_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['session_start', 'search', 'product_view', 'add_to_cart', 'checkout_start', 'app_review']

@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "impacta-lab",
+      "credentials": [
+        {
+          "accessKey": "4PRJYFLGzQYTnOJGH1gA",
+          "secretKey": "ovBkCsqh2cXNkyoteCzQMV5JWCUk5tHfsG1GwYbD"
+        }
+      ],
+      "actions": ["Admin", "Read", "List", "Tagging", "Write"]
+    }
+  ]
+}

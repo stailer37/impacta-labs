@@ -1,0 +1,13 @@
+# Imagem do job de ingestão em lote. O Airflow cria um container dela a cada execução da DAG
+# (DockerOperator). Os JARs do Iceberg e do driver do PostgreSQL já vêm na imagem: a execução
+# não depende de baixar pacotes da internet.
+FROM bitnamilegacy/spark:3.5.3
+
+ADD --chmod=644 https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-spark-runtime-3.5_2.12/1.7.0/iceberg-spark-runtime-3.5_2.12-1.7.0.jar /opt/bitnami/spark/jars/
+ADD --chmod=644 https://repo1.maven.org/maven2/org/apache/iceberg/iceberg-aws-bundle/1.7.0/iceberg-aws-bundle-1.7.0.jar /opt/bitnami/spark/jars/
+ADD --chmod=644 https://repo1.maven.org/maven2/org/postgresql/postgresql/42.7.4/postgresql-42.7.4.jar /opt/bitnami/spark/jars/
+
+COPY ingest_sales_db.py /app/ingest_sales_db.py
+
+ENV AWS_REGION=local-01
+CMD ["spark-submit", "--master", "local[*]", "/app/ingest_sales_db.py"]

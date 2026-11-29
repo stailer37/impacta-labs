@@ -1,0 +1,30 @@
+slice_name: Taxa de atraso por transportadora
+description: null
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_line
+params:
+  viz_type: echarts_timeseries_line
+  x_axis: year_quarter
+  metrics:
+  - expressionType: SQL
+    sqlExpression: SUM(late_shipments) * 1.0 / SUM(delivered_shipments)
+    label: Taxa de atraso
+  groupby:
+  - carrier
+  adhoc_filters:
+  - expressionType: SQL
+    sqlExpression: is_complete
+    clause: WHERE
+  y_axis_format: .0%
+  markerEnabled: true
+  show_legend: true
+  x_axis_sort_asc: true
+  row_limit: 10000
+  time_range: No filter
+  datasource: 3__table
+query_context: null
+cache_timeout: null
+uuid: de809854-060e-4eb7-97ae-9a68880b8415
+version: 1.0.0
+dataset_uuid: 4860d3b2-e963-4498-bf2b-103531b7975b

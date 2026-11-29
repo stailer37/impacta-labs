@@ -1,0 +1,31 @@
+version: 2
+
+sources:
+  - name: bronze_sales_db
+    database: bronze
+    schema: sales_db
+    description: >
+      Camada raw do sales_db (PostgreSQL), carregada pelo job Spark via JDBC
+      (configs/spark/ingest_sales_db.py) com carga incremental por updated_at e só append:
+      cada mudança na origem é uma linha a mais, com o _ingested_at da carga. A silver
+      reconstrói o estado atual com a macro latest_version.
+    tables:
+      - name: stores
+      - name: employees
+      - name: customers
+      - name: products
+      - name: orders
+      - name: order_items
+      - name: shipments
+
+  - name: bronze_streaming
+    database: bronze
+    schema: streaming
+    description: >
+      Eventos gravados pelo Spark Structured Streaming a partir do Kafka, como chegaram:
+      sem filtro e com as duplicatas dos reenvios do app.
+    tables:
+      - name: pos_transactions
+        description: Itens vendidos no caixa das lojas físicas (tópico pos_transactions).
+      - name: app_events
+        description: Cliques do app (tópico app_events). Cerca de 5% chegam duplicados.

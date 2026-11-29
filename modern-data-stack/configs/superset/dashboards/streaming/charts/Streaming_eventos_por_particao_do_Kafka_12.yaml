@@ -1,0 +1,41 @@
+slice_name: "Streaming: eventos por parti\xE7\xE3o do Kafka"
+description: null
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_bar
+params:
+  viz_type: echarts_timeseries_bar
+  datasource: 5__table
+  x_axis: kafka_partition
+  metrics:
+  - expressionType: SQL
+    sqlExpression: COUNT(*)
+    label: eventos
+  groupby:
+  - topic
+  adhoc_filters:
+  - clause: WHERE
+    subject: ingestion_timestamp
+    operator: TEMPORAL_RANGE
+    comparator: 'DATEADD(DATETIME("now"), -30, minute) : now'
+    expressionType: SIMPLE
+  row_limit: 10000
+  show_legend: true
+  x_axis_title: "parti\xE7\xE3o"
+query_context: '{"datasource": {"id": 5, "type": "table"}, "force": false, "queries":
+  [{"metrics": [{"expressionType": "SQL", "sqlExpression": "COUNT(*)", "label": "eventos"}],
+  "columns": [{"columnType": "BASE_AXIS", "sqlExpression": "kafka_partition", "label":
+  "kafka_partition", "expressionType": "SQL"}, "topic"], "filters": [{"col": "ingestion_timestamp",
+  "op": "TEMPORAL_RANGE", "val": "DATEADD(DATETIME(\"now\"), -30, minute) : now"}],
+  "row_limit": 10000, "orderby": [[{"expressionType": "SQL", "sqlExpression": "COUNT(*)",
+  "label": "eventos"}, false]]}], "form_data": {"viz_type": "echarts_timeseries_bar",
+  "datasource": "5__table", "x_axis": "kafka_partition", "metrics": [{"expressionType":
+  "SQL", "sqlExpression": "COUNT(*)", "label": "eventos"}], "groupby": ["topic"],
+  "adhoc_filters": [{"clause": "WHERE", "subject": "ingestion_timestamp", "operator":
+  "TEMPORAL_RANGE", "comparator": "DATEADD(DATETIME(\"now\"), -30, minute) : now",
+  "expressionType": "SIMPLE"}], "row_limit": 10000, "show_legend": true, "x_axis_title":
+  "parti\u00e7\u00e3o"}, "result_format": "json", "result_type": "full"}'
+cache_timeout: null
+uuid: 95e258b3-1ba9-490c-97aa-3861dda1a5c0
+version: 1.0.0
+dataset_uuid: c8351efa-91da-49dc-b494-9396afa48541

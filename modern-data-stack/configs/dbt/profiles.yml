@@ -7,6 +7,6 @@ sales_lakehouse:
       user: dbt
       host: trino
       port: 8080
-      database: trusted
+      database: silver
       schema: sales_db
       threads: 4

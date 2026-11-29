@@ -1,43 +1,29 @@
 @echo off
-setlocal
+setlocal enabledelayedexpansion
 
-REM Check and download nifi-hadoop-libraries-nar-2.4.0.nar
-if not exist ".\configs\nifi\nifi-hadoop-libraries-nar-2.4.0.nar" (
-    powershell -Command "Invoke-WebRequest -Uri https://repo.maven.apache.org/maven2/org/apache/nifi/nifi-hadoop-libraries-nar/2.4.0/nifi-hadoop-libraries-nar-2.4.0.nar -OutFile .\configs\nifi\nifi-hadoop-libraries-nar-2.4.0.nar"
-    if errorlevel 1 (
-        echo Failed to download nifi-hadoop-libraries-nar-2.4.0.nar
-        exit /b 1
-    )
-) else (
-    echo nifi-hadoop-libraries-nar-2.4.0.nar already exists, skipping download.
+REM Starts the lab core (storage, catalog, Trino, sales_db and Superset). Each argument adds a layer:
+REM   begin-here-windows.bat            core only
+REM   begin-here-windows.bat streaming  core + Kafka, producers and Spark Streaming
+REM   begin-here-windows.bat airflow    core + Airflow
+REM   begin-here-windows.bat all        everything
+
+set PROFILES=
+for %%L in (%*) do (
+  if /I "%%L"=="streaming" (
+    set PROFILES=!PROFILES! --profile streaming
+  ) else if /I "%%L"=="airflow" (
+    set PROFILES=!PROFILES! --profile airflow
+  ) else if /I "%%L"=="all" (
+    set PROFILES=!PROFILES! --profile streaming --profile airflow
+  ) else (
+    echo Camada desconhecida: %%L ^(use streaming, airflow ou all^)
+    exit /b 1
+  )
 )
 
-REM Check and download nifi-parquet-nar-2.4.0.nar
-if not exist ".\configs\nifi\nifi-parquet-nar-2.4.0.nar" (
-    powershell -Command "Invoke-WebRequest -Uri https://repo.maven.apache.org/maven2/org/apache/nifi/nifi-parquet-nar/2.4.0/nifi-parquet-nar-2.4.0.nar -OutFile .\configs\nifi\nifi-parquet-nar-2.4.0.nar"
-    if errorlevel 1 (
-        echo Failed to download nifi-parquet-nar-2.4.0.nar
-        exit /b 1
-    )
-) else (
-    echo nifi-parquet-nar-2.4.0.nar already exists, skipping download.
-)
-echo Checked required NAR files.
-
-REM Check and download postgresql-42.7.5.jar
-if not exist ".\configs\nifi\postgresql-42.7.5.jar" (
-    powershell -Command "Invoke-WebRequest -Uri https://jdbc.postgresql.org/download/postgresql-42.7.5.jar -OutFile .\configs\nifi\postgresql-42.7.5.jar"
-    if errorlevel 1 (
-        echo Failed to download postgresql-42.7.5.jar
-        exit /b 1
-    )
-) else (
-    echo postgresql-42.7.5.jar already exists, skipping download.
-)
-echo Checked PostgreSQL JDBC driver.
-
-REM Start Docker Compose
-docker compose -f docker-compose.yml up -d
+REM The Spark batch image is built up front: exercise 2 and the Airflow DAG run it.
+docker compose --profile batch build spark_batch
+docker compose !PROFILES! up -d
 echo Modern Data Stack is starting up...
 
 endlocal

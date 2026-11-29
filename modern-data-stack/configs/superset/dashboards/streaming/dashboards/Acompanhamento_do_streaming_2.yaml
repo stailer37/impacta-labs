@@ -1,0 +1,261 @@
+dashboard_title: Acompanhamento do streaming
+description: null
+css: ''
+slug: streaming
+certified_by: ''
+certification_details: ''
+published: true
+uuid: eb5cc80a-f5d3-4b1e-bec5-d61a5afe3916
+position:
+  CHART-dupes:
+    children: []
+    id: CHART-dupes
+    meta:
+      chartId: 11
+      height: 46
+      sliceName: 'Streaming: eventos duplicados do app (%)'
+      uuid: 3544d699-e26f-46cf-9f38-b4da393ff0f5
+      width: 3
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-1
+    type: CHART
+  CHART-fresh:
+    children: []
+    id: CHART-fresh
+    meta:
+      chartId: 8
+      height: 46
+      sliceName: "Streaming: segundos desde o \xFAltimo evento"
+      uuid: 89f1104f-78f2-4eaa-b33c-189fb213824f
+      width: 3
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-1
+    type: CHART
+  CHART-latency:
+    children: []
+    id: CHART-latency
+    meta:
+      chartId: 10
+      height: 50
+      sliceName: "Streaming: lat\xEAncia at\xE9 a bronze (segundos)"
+      uuid: 0a4f0947-51b8-4ef9-a57e-1df3649650d1
+      width: 6
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-2
+    type: CHART
+  CHART-partitions:
+    children: []
+    id: CHART-partitions
+    meta:
+      chartId: 12
+      height: 50
+      sliceName: "Streaming: eventos por parti\xE7\xE3o do Kafka"
+      uuid: 95e258b3-1ba9-490c-97aa-3861dda1a5c0
+      width: 6
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-3
+    type: CHART
+  CHART-rate:
+    children: []
+    id: CHART-rate
+    meta:
+      chartId: 9
+      height: 50
+      sliceName: 'Streaming: eventos por minuto'
+      uuid: d62e767e-5a1d-4640-a299-df1dc8ac04b8
+      width: 6
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-2
+    type: CHART
+  CHART-types:
+    children: []
+    id: CHART-types
+    meta:
+      chartId: 13
+      height: 50
+      sliceName: 'Streaming: tipos de evento do app'
+      uuid: 83874a6a-82c8-4a96-9cf8-3adb55407d7f
+      width: 6
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-3
+    type: CHART
+  DASHBOARD_VERSION_KEY: v2
+  GRID_ID:
+    children:
+    - ROW-1
+    - ROW-2
+    - ROW-3
+    id: GRID_ID
+    parents:
+    - ROOT_ID
+    type: GRID
+  HEADER_ID:
+    id: HEADER_ID
+    meta:
+      text: Acompanhamento do streaming
+    type: HEADER
+  MARKDOWN-guide:
+    children: []
+    id: MARKDOWN-guide
+    meta:
+      code: "### Acompanhamento do streaming\n\nOlha o dado **bruto** na bronze, onde\
+        \ um problema aparece primeiro. A tela se atualiza a cada 10 segundos.\n\n\
+        **Como ler:**\n1. **\xDAltimo evento:** se o n\xFAmero s\xF3 cresce, nada\
+        \ est\xE1 chegando.\n2. **Eventos por minuto:** uma queda brusca indica produtor\
+        \ ou job parado.\n3. **Lat\xEAncia:** tempo do evento at\xE9 a bronze. O job\
+        \ grava a cada 10 segundos.\n4. **Duplicados:** acima de ~5%, o app est\xE1\
+        \ reenviando mais que o normal.\n5. **Parti\xE7\xF5es:** uma parti\xE7\xE3\
+        o muito maior que as outras indica chave mal distribu\xEDda."
+      height: 46
+      width: 6
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-1
+    type: MARKDOWN
+  ROOT_ID:
+    children:
+    - GRID_ID
+    id: ROOT_ID
+    type: ROOT
+  ROW-1:
+    children:
+    - MARKDOWN-guide
+    - CHART-fresh
+    - CHART-dupes
+    id: ROW-1
+    meta:
+      background: BACKGROUND_TRANSPARENT
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    type: ROW
+  ROW-2:
+    children:
+    - CHART-rate
+    - CHART-latency
+    id: ROW-2
+    meta:
+      background: BACKGROUND_TRANSPARENT
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    type: ROW
+  ROW-3:
+    children:
+    - CHART-partitions
+    - CHART-types
+    id: ROW-3
+    meta:
+      background: BACKGROUND_TRANSPARENT
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    type: ROW
+metadata:
+  refresh_frequency: 10
+  timed_refresh_immune_slices: []
+  color_scheme: supersetColors
+  cross_filters_enabled: true
+  native_filter_configuration: []
+  color_scheme_domain:
+  - '#1FA8C9'
+  - '#454E7C'
+  - '#5AC189'
+  - '#FF7F44'
+  - '#666666'
+  - '#E04355'
+  - '#FCC700'
+  - '#A868B7'
+  - '#3CCCCB'
+  - '#A38F79'
+  - '#8FD3E4'
+  - '#A1A6BD'
+  - '#ACE1C4'
+  - '#FEC0A1'
+  - '#B2B2B2'
+  - '#EFA1AA'
+  - '#FDE380'
+  - '#D3B3DA'
+  - '#9EE5E5'
+  - '#D1C6BC'
+  shared_label_colors:
+  - app_events
+  - pos_transactions
+  map_label_colors:
+    app_events: '#1FA8C9'
+    pos_transactions: '#454E7C'
+    eventos: '#1FA8C9'
+    "m\xE1xima": '#1FA8C9'
+    "m\xE9dia": '#454E7C'
+  label_colors: {}
+  chart_configuration:
+    '9':
+      id: 9
+      crossFilters:
+        scope: global
+        chartsInScope:
+        - 8
+        - 10
+        - 11
+        - 12
+        - 13
+    '10':
+      id: 10
+      crossFilters:
+        scope: global
+        chartsInScope:
+        - 8
+        - 9
+        - 11
+        - 12
+        - 13
+    '12':
+      id: 12
+      crossFilters:
+        scope: global
+        chartsInScope:
+        - 8
+        - 9
+        - 10
+        - 11
+        - 13
+    '13':
+      id: 13
+      crossFilters:
+        scope: global
+        chartsInScope:
+        - 8
+        - 9
+        - 10
+        - 11
+        - 12
+  global_chart_configuration:
+    scope:
+      rootPath:
+      - ROOT_ID
+      excluded: []
+    chartsInScope:
+    - 8
+    - 9
+    - 10
+    - 11
+    - 12
+    - 13
+  chart_customization_config: []
+  expanded_slices: {}
+  default_filters: '{}'
+theme_uuid: null
+version: 1.0.0

@@ -1,0 +1,31 @@
+slice_name: "Recompra em 90 dias por regi\xE3o"
+description: null
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_line
+params:
+  viz_type: echarts_timeseries_line
+  x_axis: period_end
+  time_grain_sqla: P3M
+  metrics:
+  - expressionType: SQL
+    sqlExpression: SUM(repurchasing_customers) * 1.0 / SUM(active_customers)
+    label: Recompra 90d
+  groupby:
+  - region
+  adhoc_filters:
+  - expressionType: SQL
+    sqlExpression: is_complete
+    clause: WHERE
+  y_axis_format: .0%
+  markerEnabled: true
+  show_legend: true
+  rich_tooltip: true
+  row_limit: 10000
+  time_range: No filter
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: c4ec7b86-881e-43f6-9e6f-6ac8a601fedc
+version: 1.0.0
+dataset_uuid: 8db27cdf-3dae-49ee-b866-204f94febd8b

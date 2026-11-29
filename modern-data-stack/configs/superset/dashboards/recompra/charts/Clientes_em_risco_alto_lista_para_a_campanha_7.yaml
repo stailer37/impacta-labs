@@ -1,0 +1,35 @@
+slice_name: 'Clientes em risco alto: lista para a campanha'
+description: null
+certified_by: null
+certification_details: null
+viz_type: table
+params:
+  viz_type: table
+  query_mode: raw
+  all_columns:
+  - customer_code
+  - region
+  - loyalty_tier
+  - last_order_date
+  - days_since_last_order
+  - last_delivery_late
+  - app_sessions_30d
+  - worst_rating_30d
+  - churn_score
+  adhoc_filters:
+  - expressionType: SQL
+    sqlExpression: churn_risk = 'high'
+    clause: WHERE
+  order_by_cols:
+  - '["churn_score", false]'
+  - '["days_since_last_order", true]'
+  row_limit: 1000
+  server_pagination: false
+  include_search: true
+  time_range: No filter
+  datasource: 5__table
+query_context: null
+cache_timeout: null
+uuid: 0ebc6c60-8df7-4c08-b2dd-8343491cbce5
+version: 1.0.0
+dataset_uuid: fe1f2727-6098-43a1-a12d-9d29bc1ef292

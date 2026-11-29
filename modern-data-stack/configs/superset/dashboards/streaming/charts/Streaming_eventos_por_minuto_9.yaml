@@ -1,0 +1,42 @@
+slice_name: 'Streaming: eventos por minuto'
+description: null
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_line
+params:
+  viz_type: echarts_timeseries_line
+  datasource: 5__table
+  x_axis: ingestion_timestamp
+  time_grain_sqla: PT1M
+  metrics:
+  - expressionType: SQL
+    sqlExpression: COUNT(*)
+    label: eventos
+  groupby:
+  - topic
+  adhoc_filters:
+  - clause: WHERE
+    subject: ingestion_timestamp
+    operator: TEMPORAL_RANGE
+    comparator: 'DATEADD(DATETIME("now"), -30, minute) : now'
+    expressionType: SIMPLE
+  row_limit: 10000
+  show_legend: true
+  x_axis_title: chegada na bronze (UTC)
+query_context: '{"datasource": {"id": 5, "type": "table"}, "force": false, "queries":
+  [{"metrics": [{"expressionType": "SQL", "sqlExpression": "COUNT(*)", "label": "eventos"}],
+  "columns": [{"columnType": "BASE_AXIS", "sqlExpression": "ingestion_timestamp",
+  "label": "ingestion_timestamp", "expressionType": "SQL", "timeGrain": "PT1M"}, "topic"],
+  "filters": [{"col": "ingestion_timestamp", "op": "TEMPORAL_RANGE", "val": "DATEADD(DATETIME(\"now\"),
+  -30, minute) : now"}], "row_limit": 10000, "orderby": []}], "form_data": {"viz_type":
+  "echarts_timeseries_line", "datasource": "5__table", "x_axis": "ingestion_timestamp",
+  "time_grain_sqla": "PT1M", "metrics": [{"expressionType": "SQL", "sqlExpression":
+  "COUNT(*)", "label": "eventos"}], "groupby": ["topic"], "adhoc_filters": [{"clause":
+  "WHERE", "subject": "ingestion_timestamp", "operator": "TEMPORAL_RANGE", "comparator":
+  "DATEADD(DATETIME(\"now\"), -30, minute) : now", "expressionType": "SIMPLE"}], "row_limit":
+  10000, "show_legend": true, "x_axis_title": "chegada na bronze (UTC)"}, "result_format":
+  "json", "result_type": "full"}'
+cache_timeout: null
+uuid: d62e767e-5a1d-4640-a299-df1dc8ac04b8
+version: 1.0.0
+dataset_uuid: c8351efa-91da-49dc-b494-9396afa48541

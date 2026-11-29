@@ -1,605 +1,606 @@
-# Modern Data Stack
+# Modern Data Stack: por que a recompra caiu?
 
-Bem-vindo ao laboratório de **Data Lakehouse** da Impacta! Este repositório reúne tudo o que você precisa para colocar a mão na massa e aprender, na prática, como funcionam as principais tecnologias do universo de Engenharia de Dados. Aqui, você vai experimentar desde a ingestão até a análise de dados, usando ferramentas modernas e amplamente utilizadas no mercado.
+Este laboratório monta um **data lakehouse** completo em Docker e o usa para responder uma pergunta de negócio de um varejo omnichannel:
 
-## Estrutura do Repositório
+> **A recompra em 90 dias caiu no último trimestre. Por quê, e quem a empresa deve chamar de volta?**
 
-- **config**: Arquivos de configuração das tecnologias que você vai explorar nos exercícios.
-- **resources**: Imagens, scripts e outros recursos essenciais para o laboratório funcionar perfeitamente.
-- **volumes**: Arquivos de volumes, como configurações do Docker e outros itens necessários para rodar o ambiente.
+O varejo vende pelo app, pelo site e por lojas físicas. Os dados chegam de três fontes: o banco transacional de pedidos, o caixa das lojas e os cliques do app. Nos exercícios, você leva esses dados da origem até um dashboard, camada por camada, e no fim encontra a causa da queda nos dados.
 
-## Tecnologias que Você Vai Usar
+## Estrutura do repositório
 
-- **Docker**: Criação e gerenciamento dos containers das ferramentas do laboratório.
-    - [Docker](https://www.docker.com/)
+- `configs/`: configuração de cada ferramenta, os produtores de eventos e o job Spark.
+- `volumes/`: dados persistidos dos containers, a DAG do Airflow e o projeto dbt.
+- `begin-here-linux-mac.sh` e `begin-here-windows.bat`: sobem o núcleo do ambiente e, se pedido, as camadas de streaming e do Airflow.
 
-- **Apache Spark**: Processamento de grandes volumes de dados de forma distribuída.
-    - [Apache Spark](https://spark.apache.org/docs/latest/)
-- **Apache Kafka**: Streaming de dados em tempo real, essencial para pipelines modernos.
-    - [Apache Kafka](https://kafka.apache.org/documentation/)
-- **MiniO**: Simulação de um armazenamento de objetos compatível com o S3 da AWS.
-    - [MinIO](https://min.io/docs/minio/container/index.html)
-- **sales_db**: Banco transacional de exemplo (clientes, vendedores, produtos e pedidos) usado como fonte para os exercícios de ingestão e transformação — um case clássico de vendas, no estilo Northwind/Kimball.
-- **SuperSet**: Visualização e análise de dados de maneira interativa.
-    - [Apache Superset](https://superset.apache.org/docs/intro)
-- **LakeKeeper**: Gerenciamento de metadados no formato Apache Iceberg.
-    - [LakeKeeper](https://docs.lakekeeper.io/docs/latest/concepts/)
-- **Trino**: Consultas SQL distribuídas em grandes volumes de dados.
-    - [Trino](https://trino.io/docs/current/)
-- **dbt (dbt-trino)**: Transformação governada e testada dos dados — staging (raw → trusted) e fato/dimensão/data product (trusted → refined).
-    - [dbt](https://docs.getdbt.com/) · [dbt-trino](https://github.com/starburstdata/dbt-trino)
-- **Apache Airflow**: Orquestração e agendamento diário da execução do dbt.
-    - [Apache Airflow](https://airflow.apache.org/docs/)
-- **Apache Nifi**: Ingestão, integração e movimentação de dados entre sistemas — exercício complementar e independente do restante do pipeline (a camada `raw` usada pelos outros exercícios é carregada via Trino, não pelo NiFi).
-    - [Apache Nifi](https://nifi.apache.org/docs/nifi-docs/)
-
-Explore, experimente e aproveite ao máximo este ambiente preparado especialmente para acelerar seu aprendizado em Engenharia de Dados!
-
-## Execução do Ambiente
-Para iniciar o ambiente do laboratório, você precisará ter o [Docker](https://www.docker.com/get-started/) instalado em sua máquina.
-
-1. Clone este repositório:
-   ```bash
-   git clone https://github.com/stailer37/impacta-labs.git
-   ```
-
-2. Navegue até o diretório do repositório:
-   ```bash
-   cd impacta-labs/modern-data-stack
-   ```
-
-3. Execute o comando abaixo para iniciar os containers do Docker:
-   ```bash
-   # Linux/Mac
-   chmod +x begin-here-linux-mac.sh
-   bash begin-here-linux-mac.sh
-   # Windows
-   begin-here-windows.bat
-   ```
-
-4. Acesse as ferramentas através dos seguintes links:
-
-| Serviço         | URL de Acesso                                    | Porta Padrão | Usuário/Senha                        |
-|-----------------|--------------------------------------------------|--------------|--------------------------------------|
-| MinIO Console   | [http://localhost:9001](http://localhost:9001)   | 9001         |admin/impacta2025                     |
-| Kafka UI        | [http://localhost:8083](http://localhost:8083)   | 8083         |None/None                             |
-| sales_db        | `postgresql://localhost:5432/sales_db`           | 5432         |sales_user/sales_pass                 |
-| Superset        | [http://localhost:8088](http://localhost:8088)   | 8088         |admin/impacta2025                     |
-| Apache Nifi     | [https://localhost:8443](https://localhost:8443) | 8443         |admin/ctsBtRBKHRAx69EqUghvvgEvjnaLjFEB|
-| LakeKeeper      | [http://localhost:8181](http://localhost:8181)   | 8181         |None/None                             |
-| Trino           | [http://localhost:8084](http://localhost:8084)   | 8084         |trino/None                            |
-| Apache Airflow  | [http://localhost:8089](http://localhost:8089)   | 8089         |admin/impacta2025                     |
-| Spark UI        | [http://localhost:4040](http://localhost:4040)   | 4040         |None/None                             |
-
-> [!NOTE]
-> O `dbt` não sobe como serviço de longa duração — ele é invocado sob demanda com `docker compose run --rm dbt <comando>` (veja a seção "Transformação de Dados com dbt"). Os serviços `pos_producer` e `spark_streaming` ficam no profile `streaming` e também não sobem com o `docker compose up -d` padrão — veja a seção "Streaming de Dados com Kafka e Spark Structured Streaming" para como ligá-los. A Spark UI em `4040` só fica disponível enquanto o `spark_streaming` está rodando.
-
-## Como Praticar
-Os exercícios seguem a ordem real de dependência do pipeline — cada um usa o que o anterior produziu. Siga o passo a passo abaixo:
-1. **Carga da Camada Raw**: Use o Trino para carregar a camada `raw` (tabelas Iceberg) a partir do `sales_db` — é a base de que tudo a seguir depende.
-2. **Streaming de Dados**: Use o Apache Kafka para receber eventos de venda em tempo real (emulados por um produtor local de PDV) e o Spark Structured Streaming para gravar esses eventos também na camada `raw`, em paralelo ao lote.
-3. **Transformação de Dados**: Use o dbt para construir a camada `trusted` (com testes de qualidade) e a camada `refined` (fato/dimensão e data products) a partir das duas fontes da `raw` — lote e streaming.
-4. **Orquestração**: Use o Apache Airflow para agendar a execução diária do dbt em vez de rodar tudo manualmente.
-5. **Visualização de Dados**: Utilize o Apache Superset para explorar os dados via Trino e montar um dashboard que cruza vendas online (lote) e em loja física (streaming).
-6. **(Opcional) Ingestão de Dados**: Pratique um fluxo de ingestão alternativo com o Apache Nifi — um exercício independente, que não alimenta o restante do pipeline.
-7. **(Opcional) Manutenção do Iceberg**: Compacte arquivos pequenos e expire snapshots antigos das tabelas criadas nos exercícios anteriores — um exercício independente, que não altera o resultado dos outros.
-
-## Exercícios
-
-Visão geral do pipeline do lab — da fonte transacional e do PDV até o dashboard no Superset, passando pelas camadas `raw` → `trusted` → `refined` e pela orquestração diária do Airflow. Os números nos títulos dos blocos seguem a ordem dos exercícios abaixo:
+## Arquitetura
 
 ```mermaid
 flowchart LR
     subgraph SRC["Fontes"]
-        PG[("PostgreSQL\nsales_db")]
-        POS["pos_producer\nemulador de PDV"]
+        PG[("PostgreSQL<br/>sales_db")]
+        POS["pos_producer<br/>caixa das lojas"]
+        APP["app_producer<br/>cliques do app"]
     end
 
-    subgraph BATCHLOAD["1. Carga da raw (batch) — Trino"]
-        CTAS["CREATE TABLE ... AS SELECT\nsales_db -> raw.sales_db.*"]
+    subgraph INGEST["Ingestão"]
+        BATCH["Spark (lote)<br/>JDBC + append"]
+        KAFKA["Kafka<br/>pos_transactions, app_events"]
+        STREAM["Spark Structured Streaming"]
     end
 
-    subgraph STREAM["2. Streaming — Kafka + Spark Structured Streaming"]
-        KAFKA_T["Kafka\ntópico pos_transactions"]
-        SPARKSTREAM["Spark Structured Streaming\nreadStream Kafka -> writeStream Iceberg"]
+    subgraph LAKE["Lakehouse: Iceberg (Lakekeeper) sobre SeaweedFS"]
+        BRONZE[("bronze<br/>tudo o que chegou<br/>(só append)")]
+        SILVER[("silver<br/>limpa, sem duplicatas<br/>+ histórico do cliente")]
+        GOLD[("gold<br/>dimensões, fatos<br/>e data products")]
     end
 
-    subgraph LAKE["Lakehouse (MinIO + Iceberg via Lakekeeper)"]
-        RAW[("raw\nsales_db.* (batch) + streaming.pos_transactions (streaming)")]
-        TRUSTED[("trusted\nstg_* (batch) + stg_pos_transactions (streaming)")]
-        REFINED[("refined\ndim/fct_sales/sales_performance (batch)\n+ fct_pos_sales (streaming)\n+ sales_omnichannel (batch+streaming)")]
+    subgraph CONSUME["Consumo"]
+        TRINO["Trino"]
+        SUPERSET["Superset<br/>dashboard Recompra do varejo"]
     end
 
-    subgraph DBT["3. Transformação — dbt-trino"]
-        DBT_T["dbt run/test\n--select trusted"]
-        DBT_R["dbt run/test\n--select refined"]
-    end
+    AIRFLOW["Airflow<br/>3 DAGs encadeadas por datasets"]
 
-    subgraph ORCH["4. Orquestração — Airflow"]
-        DAG["DAG sales_lakehouse_dbt\n(@daily)"]
-    end
-
-    subgraph CONSUME["5-7. Consumo"]
-        TRINO["Trino\n(query engine)"]
-        SUPERSET["Superset\nSQL Lab + Dashboard Tempo Real + Histórico"]
-    end
-
-    subgraph NIFI_BOX["8. Opcional — exercício independente"]
-        NIFI["Apache NiFi\nextração programada -> Parquet solto"]
-    end
-
-    subgraph MAINT_BOX["9. Opcional — exercício independente"]
-        MAINT["Manutenção Iceberg via Trino\noptimize / expire_snapshots / remove_orphan_files"]
-    end
-
-    PG -->|CTAS via catálogo sales_db| CTAS
-    CTAS -->|grava tabelas Iceberg| RAW
-    POS -->|produce JSON| KAFKA_T
-    KAFKA_T -->|consume| SPARKSTREAM
-    SPARKSTREAM -->|grava raw.streaming.pos_transactions| RAW
-    RAW -->|lê via catálogo raw| DBT_T
-    DBT_T --> TRUSTED
-    TRUSTED -->|lê via catálogo trusted| DBT_R
-    DBT_R --> REFINED
-
-    DAG -. dispara .-> DBT_T
-    DAG -. dispara .-> DBT_R
-
-    REFINED -->|catálogo refined| TRINO
-    TRINO --> SUPERSET
-
-    PG -.->|extração batch, grava Parquet solto, fora do Iceberg| NIFI
-
-    RAW -.->|compacta arquivos pequenos, expira snapshots| MAINT
-
-    classDef optional fill:#fde2e2,stroke:#c0392b,stroke-width:2px,stroke-dasharray: 4 3;
-    class NIFI,MAINT optional
+    PG --> BATCH --> BRONZE
+    POS --> KAFKA
+    APP --> KAFKA
+    KAFKA --> STREAM --> BRONZE
+    BRONZE -->|dbt| SILVER -->|dbt| GOLD
+    GOLD --> TRINO --> SUPERSET
+    AIRFLOW -. ingest_sales_db .-> BATCH
+    AIRFLOW -. dbt_silver e dbt_gold .-> SILVER
 ```
 
-> [!NOTE]
-> Os blocos em vermelho (`NiFi` e `Manutenção Iceberg`) são os exercícios 8 e 9 — opcionais e independentes entre si e do restante do pipeline. O `NiFi` grava Parquet solto no bucket `raw` do MinIO, fora do catálogo Iceberg, e não alimenta `trusted`/`refined`. A `Manutenção Iceberg` roda comandos de manutenção (`optimize`, `expire_snapshots`, `remove_orphan_files`) sobre tabelas Iceberg já existentes — não cria dado novo, só cuida do que já foi gravado nos exercícios 1–3. A camada `raw` que o dbt de fato lê (tabelas Iceberg) é carregada via Trino (exercício 1) e via Spark Structured Streaming (exercício 2). A camada `refined` só constrói com sucesso depois que **as duas** fontes da `raw` existem — ver a nota de dependência no exercício 3.
+## Tecnologias
 
-### 1. Carga da Camada Raw
+| Ferramenta | Papel no lab |
+|---|---|
+| [PostgreSQL](https://www.postgresql.org/docs/) | `sales_db`, o banco transacional de pedidos (a fonte em lote). |
+| [Apache Kafka](https://kafka.apache.org/documentation/) | Recebe os eventos do caixa e do app em tempo real. |
+| [Apache Spark](https://spark.apache.org/docs/latest/) | Ingestão em lote (JDBC) e em streaming (Structured Streaming) na bronze. |
+| [SeaweedFS](https://github.com/seaweedfs/seaweedfs/wiki) | Armazenamento de objetos compatível com S3, onde ficam os arquivos do lakehouse. |
+| [Apache Iceberg](https://iceberg.apache.org/docs/latest/) | Formato de tabela: transações ACID, `MERGE`, snapshots e *time travel*. |
+| [Lakekeeper](https://docs.lakekeeper.io/) | Catálogo REST do Iceberg, com um warehouse por camada. |
+| [Trino](https://trino.io/docs/current/) | Motor SQL que o dbt e o Superset usam para ler e escrever no lakehouse. |
+| [dbt (dbt-trino)](https://docs.getdbt.com/) | Transformação versionada e testada: silver, gold e o histórico do cliente. |
+| [Apache Airflow](https://airflow.apache.org/docs/) | Orquestra a ingestão em lote e o dbt, em DAGs encadeadas por datasets. |
+| [Apache Superset](https://superset.apache.org/docs/intro) | Dashboard e SQL Lab. |
 
-A camada `raw` (tabelas Iceberg, 1:1 com a origem) é a base de todo o resto do pipeline. Ela é carregada via **Trino**, direto do `sales_db` transacional, usando o catálogo `postgresql` `sales_db` (`configs/trino/etc/catalog/sales_db.properties`).
+## Como subir o ambiente
 
-1. O warehouse `raw` precisa existir no Lakekeeper antes da primeira carga (já existem `trusted` e `refined` registrados do mesmo jeito):
+Pré-requisito: [Docker](https://www.docker.com/get-started/) com pelo menos 8 GB de memória disponíveis para os containers.
+
+1. Clone o repositório e entre no diretório do lab:
    ```bash
-   curl -s -X POST http://localhost:8181/management/v1/warehouse \
-     -H "Content-Type: application/json" \
-     -d @configs/lakekeeper/create-warehouse-raw.json
+   git clone https://github.com/stailer37/impacta-labs.git
+   cd impacta-labs/modern-data-stack
    ```
-2. Com o warehouse criado, materialize cada tabela de origem como uma tabela Iceberg via `CREATE TABLE ... AS SELECT`:
+2. Suba o núcleo do ambiente: armazenamento, catálogo, Trino, `sales_db` e Superset. O script também constrói a imagem do job Spark em lote:
    ```bash
-   docker compose exec -T trino trino --execute "CREATE SCHEMA IF NOT EXISTS raw.sales_db"
-   for t in customers employees products orders order_items; do
-     docker compose exec -T trino trino --execute "CREATE TABLE raw.sales_db.$t AS SELECT * FROM sales_db.public.$t"
-   done
+   # Linux/Mac
+   bash begin-here-linux-mac.sh
+   # Windows
+   begin-here-windows.bat
    ```
-3. Confira que as tabelas existem:
+   O streaming e o Airflow ficam de fora para economizar memória: cada exercício sobe o que precisa. Para subir tudo de uma vez, passe `all` (ou `streaming`, ou `airflow`) ao script, por exemplo `bash begin-here-linux-mac.sh all`.
+3. Acesse as ferramentas:
+
+| Serviço | Endereço | Usuário/senha |
+|---|---|---|
+| Superset | [http://localhost:8088](http://localhost:8088) | `admin`/`impacta2025` |
+| Airflow (camada `airflow`) | [http://localhost:8089](http://localhost:8089) | `admin`/`impacta2025` |
+| Kafka UI (camada `streaming`) | [http://localhost:8083](http://localhost:8083) | sem login |
+| SeaweedFS Filer (navegar nos buckets) | [http://localhost:8888](http://localhost:8888) | sem login |
+| SeaweedFS Admin | [http://localhost:12535](http://localhost:12535) | sem login |
+| SeaweedFS S3 API | `http://localhost:8333` | chaves em `configs/seaweedfs/s3.json` |
+| Lakekeeper | [http://localhost:8181](http://localhost:8181) | sem login |
+| Trino | [http://localhost:8084](http://localhost:8084) | usuário `trino`, sem senha |
+| sales_db | `postgresql://localhost:5432/sales_db` | `sales_user`/`sales_pass` |
+| Spark UI (streaming, camada `streaming`) | [http://localhost:4040](http://localhost:4040) | sem login |
+
+Na subida, o ambiente já cria os buckets `bronze`, `silver` e `gold` no SeaweedFS, registra um warehouse para cada um no Lakekeeper e importa o dashboard no Superset.
+
+> [!NOTE]
+> Os serviços se dividem em camadas (*profiles* do Docker Compose), para o lab consumir só o que cada exercício usa:
+>
+> | Camada | Serviços | Quando sobe |
+> |---|---|---|
+> | núcleo | SeaweedFS, Lakekeeper, Trino, `sales_db` e Superset | Sempre, com o script de subida. |
+> | `batch` | `spark_batch` e `dbt` | O `spark_batch` é a imagem que o Airflow executa; o script de subida a constrói. O `dbt` roda sob demanda, com `docker compose run --rm dbt <comando>`, no exercício 3; a partir do 5, quem o roda é o Airflow. |
+> | `streaming` | Kafka, Kafka UI, `pos_producer`, `app_producer` e `spark_streaming` | No exercício 4. |
+> | `airflow` | Airflow e `docker-proxy` | No exercício 2, para disparar a ingestão; no 5, para encadear o dbt. |
+
+## O caso
+
+O `sales_db` simula 21 meses de operação, de janeiro de 2025 a setembro de 2026, com cerca de 5.000 clientes e 20.000 pedidos online. Os dados são gerados de forma determinística: sempre os mesmos números.
+
+| Tabela | Conteúdo |
+|---|---|
+| `customers` | Cliente, cidade, região e nível de fidelidade (`loyalty_tier`: Classic, Plus, Premium). |
+| `orders` | Pedido online, com canal (`app` ou `web`) e status (`shipped`, `delivered`, `canceled`). |
+| `order_items` | Itens de cada pedido, com preço e desconto. |
+| `shipments` | Entrega de cada pedido: transportadora, data prometida e data de entrega. |
+| `products` | Catálogo, com SKU e categoria. |
+| `stores` e `employees` | Lojas físicas e funcionários. |
+
+Todas as tabelas, exceto `stores`, têm a coluna `updated_at`, que a ingestão incremental usa.
+
+Os eventos em tempo real complementam o banco:
+- **Caixa das lojas** (`pos_producer`, tópico `pos_transactions`): cada carrinho fechado gera uma mensagem por item. Em 80% dos carrinhos o cliente se identifica.
+- **App** (`app_producer`, tópico `app_events`): sessões com busca, visualização de produto, carrinho, checkout e avaliação do app. Cerca de 5% dos eventos chegam duplicados, como acontece quando o app reenvia um evento depois de uma falha de rede.
+
+**A métrica.** `repurchase_90d` é a fração dos clientes ativos que fizeram 2 ou mais pedidos nos 90 dias até o fechamento do trimestre. Cliente ativo é quem fez pelo menos 1 pedido no período. Pedidos cancelados não contam. A definição completa está em `volumes/dbt/sales_lakehouse/models/gold/data_products/_data_products.yml`.
+
+## Exercícios
+
+Os exercícios seguem a ordem do pipeline: cada um usa o que o anterior produziu.
+
+### 1. Conhecer a fonte
+
+Antes de mover dado, olhe a origem. O Trino já tem um catálogo `sales_db` que lê o PostgreSQL diretamente, e o Superset já fala com o Trino pela conexão `Lakehouse`. Basta escrever o nome completo da tabela: `catálogo.schema.tabela`.
+
+1. Abra o Superset em [http://localhost:8088](http://localhost:8088), entre com `admin`/`impacta2025` e abra o SQL Lab (`SQL` > `SQL Lab`), com o database `Lakehouse`.
+2. Liste as tabelas da origem e veja as colunas de uma delas:
+   ```sql
+   SHOW TABLES FROM sales_db.public;
+   ```
+   ```sql
+   DESCRIBE sales_db.public.orders;
+   ```
+   Repare que todas as tabelas, exceto `stores`, têm a coluna `updated_at`: é ela que a ingestão incremental do exercício 2 usa.
+3. Rode as consultas abaixo, uma de cada vez:
+   ```sql
+   -- Pedidos por trimestre
+   SELECT format('%dT/%d', quarter(created_at), year(created_at)) AS trimestre,
+          count(*) AS pedidos
+   FROM sales_db.public.orders
+   GROUP BY 1
+   ORDER BY min(created_at);
+   ```
+   ```sql
+   -- Clientes por nível de fidelidade
+   SELECT loyalty_tier, count(*) AS customers
+   FROM sales_db.public.customers
+   GROUP BY 1
+   ORDER BY 2 DESC;
+   ```
+
+No painel da esquerda do SQL Lab, o seletor `Catalog` mostra cada catálogo do Trino com o seu nome:
+
+| Catálogo | O que é |
+|---|---|
+| `sales_db` | A origem: o PostgreSQL, lido diretamente. |
+| `bronze` | Tudo o que chegou da origem, só com append, e os eventos do streaming, como chegaram. |
+| `silver` | Os dados limpos, sem duplicatas, e o histórico do cliente. |
+| `gold` | Dimensões, fatos e os data products que o dashboard usa. |
+
+Escolha um catálogo e um schema para navegar pelas tabelas. Nas consultas, o nome completo (`catálogo.schema.tabela`) funciona em qualquer catálogo selecionado. As camadas ficam vazias até a carga do exercício 2 e o dbt do exercício 3.
+
+Consultar a origem dessa forma serve para explorar. Para análise, os dados precisam ir para o lakehouse: uma consulta pesada no banco transacional compete com as vendas.
+
+### 2. Ingestão em lote com Spark via JDBC
+
+O job `configs/spark/ingest_sales_db.py` copia o `sales_db` para a camada bronze (`bronze.sales_db.*`):
+
+- **Leitura incremental:** o job lê só as linhas com `updated_at` maior ou igual ao maior `updated_at` que já está na bronze (a *watermark*).
+- **Leitura paralela:** o Spark divide a consulta em 4 faixas da chave primária (`partitionColumn`) e lê as faixas ao mesmo tempo.
+- **Só append:** a primeira execução cria a tabela Iceberg. As seguintes acrescentam as linhas lidas, com a hora da carga (`_ingested_at`), sem alterar nem apagar nada: a bronze é a camada raw. Se um registro mudou três vezes, a bronze guarda as três versões; a silver monta o estado atual no exercício 3. As linhas da fronteira da watermark que a bronze já tem são descartadas, então rodar o job duas vezes não grava nada repetido.
+
+1. Suba a camada do Airflow, que vai disparar a carga:
    ```bash
-   docker compose exec -T trino trino --execute "SHOW TABLES FROM raw.sales_db"
+   docker compose --profile airflow up -d
    ```
+2. Abra o Airflow em [http://localhost:8089](http://localhost:8089) (`admin`/`impacta2025`). Na DAG `ingest_sales_db`, clique em `Trigger DAG` (o botão ▶). A DAG tem uma tarefa só, `ingest_sales_db`: o Airflow pede ao Docker um container com o job Spark e espera o fim.
+3. Quando a tarefa ficar verde, abra o log dela (`Grid` > `ingest_sales_db` > `Logs`). Para cada tabela, uma linha `[ingest]` mostra a watermark e o número de linhas lidas. Na primeira carga, não há watermark: o job copia tudo.
+4. Confira na bronze pelo SQL Lab do Superset. No seletor `Catalog`, escolha `bronze` e o schema `sales_db`: o painel da esquerda lista as tabelas que a carga criou. Compare a contagem com a da origem, do exercício 1:
+   ```sql
+   SELECT
+       (SELECT count(*) FROM sales_db.public.orders) AS origem,
+       (SELECT count(*) FROM bronze.sales_db.orders) AS bronze;
+   ```
+   As duas contagens devem ser iguais.
+5. Veja a carga incremental funcionar com um **insert**. Crie um pedido novo na origem:
+   ```bash
+   docker compose exec -T -e PGPASSWORD=sales_pass sales_db psql -U sales_user -d sales_db -c "INSERT INTO orders (customer_id, channel, order_date, status, created_at, updated_at) SELECT customer_id, 'app', now(), 'shipped', now(), now() FROM customers WHERE customer_code = 'C-4821' RETURNING order_id"
+   ```
+   O comando fica numa linha só para funcionar igual no bash e no PowerShell. A resposta mostra o `order_id` do pedido novo.
 
-> [!NOTE]
-> Esse é o caminho que alimenta a camada `raw` batch usada pelo dbt (exercício 3). O fluxo de ingestão via NiFi (exercício 8, opcional) ainda só grava Parquet solto no bucket `raw` do MinIO — escrever tabelas Iceberg direto pelo NiFi é um rework pendente, fora do caminho crítico deste lab.
+   Rode de novo a comparação do passo 4. A origem tem um pedido a mais que a bronze:
+   ```sql
+   SELECT
+       (SELECT count(*) FROM sales_db.public.orders) AS origem,
+       (SELECT count(*) FROM bronze.sales_db.orders) AS bronze;
+   ```
+   Dispare a DAG `ingest_sales_db` de novo e, quando ela terminar, rode a comparação mais uma vez: as contagens voltam a ser iguais. No log da tarefa, a linha `[ingest]` de `orders` mostra a watermark da carga anterior e poucas linhas lidas, não as mais de 20 mil da primeira carga.
+6. Agora faça um **update**. O pedido do passo 5 foi entregue: mude o status dele na origem:
+   ```bash
+   docker compose exec -T -e PGPASSWORD=sales_pass sales_db psql -U sales_user -d sales_db -c "UPDATE orders SET status = 'delivered', updated_at = now() WHERE order_id = (SELECT max(order_id) FROM orders)"
+   ```
+   A resposta esperada é `UPDATE 1`. Dispare a DAG `ingest_sales_db` e, quando ela terminar, rode a comparação de novo:
+   ```sql
+   SELECT
+       (SELECT count(*) FROM sales_db.public.orders) AS origem,
+       (SELECT count(*) FROM bronze.sales_db.orders) AS bronze;
+   ```
+   Desta vez a origem continua com o mesmo número de pedidos, mas a bronze tem uma linha a mais. Na origem, o update sobrescreveu o pedido; na bronze, ele virou uma linha nova. Veja as duas versões:
+   ```sql
+   SELECT order_id, status, updated_at, _ingested_at
+   FROM bronze.sales_db.orders
+   WHERE order_id = (SELECT max(order_id) FROM sales_db.public.orders)
+   ORDER BY updated_at;
+   ```
+   A bronze guarda o pedido como `shipped` e como `delivered`, cada um com a hora da carga que o trouxe. A bronze é a camada raw: ela nunca altera nem apaga. Quem reconstrói a tabela como ela está na origem, com uma linha por pedido, é a silver, no exercício 3.
+7. Veja como a tabela fica guardada no object storage. Primeiro, pergunte ao Trino, pelo SQL Lab, onde estão os arquivos de `orders`. A tabela de metadados `$files` lista os arquivos de dados:
+   ```sql
+   SELECT file_format, record_count, file_path
+   FROM bronze.sales_db."orders$files";
+   ```
+   Depois, abra o Filer do SeaweedFS em [http://localhost:8888](http://localhost:8888) e navegue em `buckets/bronze`. O Lakekeeper dá a cada tabela uma pasta com um identificador (UUID), não com o nome da tabela: o `file_path` da consulta mostra qual é a pasta de `orders`. Dentro dela:
+   - `data/`: os arquivos Parquet, com os dados guardados por coluna.
+   - `metadata/`: um `metadata.json` por versão da tabela e os manifestos, em Avro.
 
-### 2. Streaming de Dados com Kafka e Spark Structured Streaming
-Esse exercício usa dois serviços de longa duração que sobem via Docker: o `pos_producer` (um script Python que emula um ponto de venda, gerando vendas sintéticas a partir dos clientes/funcionários/produtos já cadastrados no `sales_db`) e o `spark_streaming` (uma aplicação PySpark Structured Streaming, rodada com `spark-submit`, que consome o tópico Kafka e grava como tabela Iceberg na camada `raw`).
+   O catálogo guarda só o ponteiro para o `metadata.json` atual. Para o SeaweedFS, dado e metadado são só objetos.
+8. Veja as versões da tabela. Cada carga que mudou a tabela criou um snapshot:
+   ```sql
+   SELECT committed_at, snapshot_id, operation
+   FROM bronze.sales_db."orders$snapshots"
+   ORDER BY committed_at;
+   ```
+   São três snapshots: a carga inicial, a do insert e a do update, todos com a operação `append`. Copie o `snapshot_id` da primeira linha, a carga inicial, e compare a tabela de antes com a de agora:
+   ```sql
+   SELECT
+       (SELECT count(*) FROM bronze.sales_db.orders FOR VERSION AS OF <snapshot_id>) AS antes,
+       (SELECT count(*) FROM bronze.sales_db.orders) AS agora;
+   ```
+   A versão antiga tem duas linhas a menos: o pedido novo e a segunda versão dele ainda não existiam. Nada foi restaurado: o Trino só seguiu outra versão nos metadados. Isso é o *time travel*.
 
-Até aqui, todo dado veio de uma carga em lote (exercício 1) — um retrato estático do `sales_db` tirado em um certo momento. Mas nem todo negócio cabe nesse modelo: uma venda feita agora numa loja física não pode esperar o próximo lote pra aparecer num relatório. É aí que entra o **streaming**: em vez de consultar o banco periodicamente, você reage a cada evento assim que ele acontece.
+### 3. Transformação com dbt: a parte do lote
 
-O `pos_producer` simula esses eventos (cada venda no caixa de uma loja) e os publica no **Kafka**, que funciona como um *buffer* durável entre quem produz o evento (o caixa) e quem consome (o Spark) — produtor e consumidor não precisam estar online ao mesmo tempo, e o Kafka guarda o histórico de mensagens pelo tempo configurado em `Retention`. O **Spark Structured Streaming** lê esse tópico em micro-batches (a cada 10 segundos, no `trigger` de `streaming_app.py`), faz o parse de cada evento e grava incrementalmente na mesma camada `raw`, só que num schema próprio (`raw.streaming.*`), paralelo ao `raw.sales_db.*` do lote.
+O projeto dbt fica em `volumes/dbt/sales_lakehouse/`. Cada modelo é um `SELECT` versionado, com testes e dependências explícitas: o dbt monta a ordem de execução a partir dos `ref()` entre os modelos.
 
-Esse desenho — lote para histórico/volume, streaming para eventos recentes e de baixa latência — é comum em arquiteturas de dados reais, e é exatamente o que você vai reunificar lá no exercício 7 (dashboard omnichannel).
+Os nomes dos modelos seguem a convenção do dbt, que indica pelo prefixo o papel de cada um:
 
-> [!NOTE]
-> Os dois serviços ficam no profile `streaming` do `docker-compose.yml`, então não sobem com o `docker compose up -d` padrão — é preciso subi-los explicitamente (passo 2 abaixo). O `spark_streaming` também depende do warehouse `raw` já existir no Lakekeeper (exercício 1, passo 1) — sem isso, ele vai falhar ao criar o schema/tabela Iceberg. Deixe o `spark_streaming` rodando por pelo menos um ciclo de gatilho (10s) antes de seguir para o exercício 3 — é assim que a tabela `raw.streaming.pos_transactions` passa a existir, e o dbt depende dela para construir `stg_pos_transactions`/`fct_pos_sales`/`sales_omnichannel`.
+| Prefixo | Papel | Camada no lab |
+|---|---|---|
+| `stg_` | *Staging*: um modelo por tabela de origem, só com ajustes leves (renomear, ajustar tipos, tirar duplicatas, pegar a versão mais recente). Ainda sem regra de negócio. | silver |
+| `dim_` e `fct_` | Dimensões e fatos, o modelo que o negócio consome. | gold |
 
-1. Crie o tópico `pos_transactions` no Kafka.
-    - Abra o Kafka UI em [http://localhost:8083](http://localhost:8083).
-    - Vá em `Topics` > `Add a Topic` e configure:
-        - **Topic Name**: pos_transactions
-        - **Partitions**: 1 (para simplificar o ambiente de desenvolvimento)
-        - **Cleanup Policy**: `Delete`
-        - **Replication Factor**: 1 (para simplificar o ambiente de desenvolvimento)
-        - **Retention**: 12 horas (para economia de armazenamento)
+Por isso aparece `silver.retail.stg_orders`: *silver* é o nome da camada na arquitetura medalhão, e `stg_` é o nome que o dbt dá aos modelos que fazem esse papel. São dois vocabulários para a mesma ideia.
 
-2. Suba o produtor (emulador de PDV) e a aplicação Spark Streaming:
-    ```bash
-    docker compose --profile streaming up -d pos_producer spark_streaming
-    ```
-    - O `pos_producer` (`configs/pos_producer/producer.py`) conecta direto no `sales_db` para puxar `customer_id`/`employee_id`/`product_id` reais e, a cada ~2 segundos, simula um "carrinho" fechado no caixa: 1 a 4 itens com o mesmo `transaction_id`, loja (`store_id`), caixa (`register_id`), vendedor, forma de pagamento e, opcionalmente, cliente (carrinhos sem cliente identificado simulam venda sem cadastro/fidelidade). Cada item vira uma mensagem JSON publicada no tópico `pos_transactions`:
-      ```json
-      {
-          "transaction_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
-          "event_timestamp": "2026-06-22T14:32:10.123456+00:00",
-          "store_id": "STORE-03",
-          "register_id": 2,
-          "employee_id": 7,
-          "customer_id": 123,
-          "product_id": 45,
-          "quantity": 2,
-          "unit_price": 19.9,
-          "discount": 0.05,
-          "payment_method": "credit_card"
-      }
-      ```
-    - O `spark_streaming` (`configs/spark/streaming_app.py`) sobe via `spark-submit` com os pacotes `spark-sql-kafka`, `iceberg-spark-runtime` e `iceberg-aws-bundle`, lê o tópico `pos_transactions` em modo streaming (`readStream`), faz o parse do JSON e grava em modo `append` (gatilho de 10 em 10 segundos) na tabela Iceberg `raw.streaming.pos_transactions`, via catálogo REST do Lakekeeper.
+Parte do projeto usa os eventos do streaming, que só chegam no exercício 4. Por isso, o dbt roda em duas etapas: agora, só o que depende do lote, pela linha de comando; no exercício 5, o projeto inteiro, pelo Airflow.
 
-3. Acompanhe os dois lados do pipeline:
-    - No Kafka UI, em `Topics` > `pos_transactions` > `Messages`, as mensagens publicadas pelo `pos_producer` devem aparecer.
-    - Nos logs do `spark_streaming` (`docker compose logs -f spark_streaming`) ou na Spark UI em [http://localhost:4040](http://localhost:4040), acompanhe os micro-batches sendo processados.
-    - Para conferir os dados já gravados na lakehouse, consulte via Trino (catálogo `raw`):
-      ```bash
-      docker compose exec -T trino trino --execute "SELECT * FROM raw.streaming.pos_transactions ORDER BY ingestion_timestamp DESC LIMIT 10"
-      ```
-
-4. **Deixe esses dois serviços rodando** — o exercício 3 (dbt) e o exercício 7 (dashboard omnichannel) dependem de `raw.streaming.pos_transactions` ter dados. Para encerrar o exercício mais tarde, sem afetar o resto do ambiente:
-    ```bash
-    docker compose stop pos_producer spark_streaming
-    ```
-    O checkpoint do streaming fica em `s3a://raw/_checkpoints/pos_transactions` — ao subir o `spark_streaming` de novo, ele retoma de onde parou em vez de reprocessar tudo. É esse checkpoint que dá *fault tolerance* ao job: se o Spark cair no meio de um micro-batch, ele sabe exatamente até onde já gravou e não duplica nem perde eventos ao reiniciar.
-
-### 3. Transformação de Dados com dbt
-A camada `trusted` e a camada `refined` são construídas com **dbt** (adaptador [dbt-trino](https://github.com/starburstdata/dbt-trino)), em vez de código solto. O projeto fica em `volumes/dbt/sales_lakehouse/` e roda via `docker compose run`, no mesmo estilo hands-on dos outros exercícios — não é um serviço de longa duração. A partir daqui o dbt lê **as duas** fontes da `raw` carregadas nos exercícios 1 e 2 (lote e streaming) e as une na camada `refined`.
-
-Depois que a `raw` existe (lote e streaming), o trabalho passa a ser de **transformação governada** — e é aqui que o dbt entra. Em vez de scripts SQL soltos que ninguém versiona ou testa, o dbt trata transformação como código: cada model é versionado, documentado e testável, e tem suas dependências explícitas — o dbt monta o grafo de execução sozinho a partir dos `ref()` entre models, o que é o motivo de você rodar `--select trusted` antes de `--select refined`.
-
-A camada `trusted` faz a faxina inicial: renomeia colunas, ajusta tipos, aplica testes de unicidade/completude — sem ainda juntar nada entre tabelas. É o controle de qualidade na entrada da fábrica. A camada `refined` é onde o valor de negócio aparece: de um lado, um star schema (dimensões + fatos) pra quem precisa de flexibilidade analítica; de outro, **data products** — tabelas já achatadas e com contrato de schema (`contract: enforced: true`) — pra quem só precisa consumir um número confiável sem entender o modelo dimensional por trás. Esse padrão de expor dados como produtos com dono e contrato, em vez de tabelas internas que qualquer pipeline pode quebrar sem avisar, é a ideia central por trás do conceito de **data mesh**.
-
-> [!NOTE]
-> Pré-requisitos: a camada `raw.sales_db.*` precisa existir (exercício 1) **e** a tabela `raw.streaming.pos_transactions` precisa existir (exercício 2, mesmo que com poucas linhas). Sem isso, `dbt_run_trusted`/`dbt_run_refined` falham com `ICEBERG_CATALOG_ERROR` ao tentar ler uma tabela/schema inexistente.
-
-1. Teste a conexão do dbt com o Trino:
+1. Teste a conexão e rode a parte do lote (modelos, snapshot e testes):
    ```bash
    docker compose run --rm dbt debug
+   docker compose run --rm dbt build --exclude "source:bronze_streaming+"
    ```
-2. Construa a camada `trusted`, lendo da camada `raw` (lote e streaming):
+   O `--exclude "source:bronze_streaming+"` deixa de fora as tabelas de streaming da bronze e tudo o que depende delas.
+2. Explore o que foi construído:
+   - **silver** (`models/silver/`, catálogo `silver.retail`): um modelo `stg_*` por tabela do `sales_db`. A macro `latest_version` (`macros/latest_version.sql`) reconstrói a tabela transacional: de todas as versões que a bronze guardou, fica a com o maior `updated_at`. Depois, o modelo renomeia, ajusta tipos e calcula campos simples, como `is_late` e `delay_days` em `stg_shipments`.
+   - **snapshot** (`snapshots/customers_snapshot.sql`, catálogo `silver.snapshots`): guarda cada mudança no cadastro do cliente, como a troca de `loyalty_tier`, como uma nova versão (SCD tipo 2).
+   - **gold** (`models/gold/`, catálogo `gold.marts`): as dimensões `dim_customer` (uma linha por versão do cliente), `dim_product`, `dim_store`, `dim_channel` e `dim_date`, e o fato `fct_shipments`.
+3. Veja a silver reconstruir a tabela transacional. Compare os pedidos na origem, na bronze e na silver pelo SQL Lab:
+   ```sql
+   SELECT
+       (SELECT count(*) FROM sales_db.public.orders) AS origem,
+       (SELECT count(*) FROM bronze.sales_db.orders) AS bronze,
+       (SELECT count(*) FROM silver.retail.stg_orders) AS silver;
+   ```
+   A bronze tem uma linha a mais: as duas versões do pedido atualizado no exercício 2. A silver volta ao número da origem, com uma linha por pedido, na versão mais recente:
+   ```sql
+   SELECT order_id, status, updated_at
+   FROM silver.retail.stg_orders
+   WHERE order_id = (SELECT max(order_id) FROM sales_db.public.orders);
+   ```
+4. Veja o histórico do cliente funcionar. Mude o nível de fidelidade de um cliente na origem, como faria o CRM, que sobrescreve o valor antigo:
    ```bash
-   docker compose run --rm dbt run --select trusted
+   docker compose exec -T -e PGPASSWORD=sales_pass sales_db psql -U sales_user -d sales_db -c "UPDATE customers SET loyalty_tier = 'Premium', updated_at = now() WHERE customer_code = 'C-4821'"
    ```
-3. Construa a camada `refined` (dimensões, fatos e os data products), a partir do `trusted`:
+   A resposta esperada é `UPDATE 1`. Dispare a DAG `ingest_sales_db` no Airflow e, quando ela terminar, veja o cliente na bronze pelo SQL Lab:
+   ```sql
+   SELECT customer_code, loyalty_tier, updated_at, _ingested_at
+   FROM bronze.sales_db.customers
+   WHERE customer_code = 'C-4821'
+   ORDER BY updated_at;
+   ```
+   A bronze tem duas linhas do cliente: a versão antiga e a nova. Nada foi sobrescrito. Agora rode a parte do lote do dbt de novo:
    ```bash
-   docker compose run --rm dbt run --select refined
+   docker compose run --rm dbt build --exclude "source:bronze_streaming+"
    ```
-4. Rode os testes de qualidade (unicidade e completude das chaves):
+   Depois, consulte no SQL Lab:
+   ```sql
+   SELECT customer_code, loyalty_tier, valid_from, valid_to, is_current
+   FROM gold.marts.dim_customer
+   WHERE customer_code = 'C-4821'
+   ORDER BY valid_from;
+   ```
+   A `silver.retail.stg_customers` tem só a versão atual do cliente, e a `dim_customer` tem as duas versões, com o período de validade de cada uma. No exercício 5, as vendas anteriores à mudança continuam ligadas à versão antiga: a recompra de um trimestre passado não muda quando o cliente sobe de nível hoje.
+
+### 4. Streaming com Kafka e Spark Structured Streaming
+
+O lote traz o retrato do banco a cada execução. O caixa das lojas e o app geram eventos o tempo todo, e esses eventos não passam pelo `sales_db`. O streaming leva cada evento para a bronze poucos segundos depois de ele acontecer.
+
+1. Suba a camada de streaming: o Kafka, os produtores e o job de streaming:
    ```bash
-   docker compose run --rm dbt test
+   docker compose --profile streaming up -d
    ```
+   Os tópicos `pos_transactions` e `app_events` são criados na primeira mensagem, com 3 partições cada. Cada produtor envia os eventos com uma **chave**, e o Kafka manda a mesma chave sempre para a mesma partição. A chave é escolhida pelo que precisa ficar em ordem:
 
-**Estrutura dos models:**
-- `models/trusted/`: um model por tabela de origem (`stg_customers`, `stg_employees`, `stg_products`, `stg_orders`, `stg_order_items`), com testes `unique`/`not_null` nas chaves, **mais** `stg_pos_transactions` — a landing dos eventos de PDV (streaming), lida de `raw.streaming.pos_transactions`.
-- `models/refined/dim/` e `models/refined/fct/`: star schema clássico (`dim_customer`, `dim_employee`, `dim_product`, `dim_date`, `fct_sales`) — grain do fato é o item de pedido (canal online) — **mais** `fct_pos_sales`, o fato equivalente para o canal in_store (streaming), grain = item de carrinho do PDV.
-- `models/refined/data_products/sales_performance.sql`: o data product de vendas **online**, `fct_sales` com as dimensões já achatadas. Governança em `_data_products.yml`: `description` em cada coluna, `meta.owner`/`meta.domain`, e `contract: enforced: true`.
-- `models/refined/data_products/sales_omnichannel.sql`: o data product **omnichannel** — une, item a item, as vendas online (`fct_sales`) com as vendas em loja física (`fct_pos_sales`), numa coluna `channel` (`online`/`in_store`) e as mesmas dimensões achatadas. É o que alimenta o dashboard do exercício 7. Também com `contract: enforced: true` em `_data_products.yml`.
-- O consumo desses dois data products pelo Superset está documentado em `_exposures.yml` (`superset_sales_dashboards` e `superset_omnichannel_dashboard`).
+   | Tópico | Chave | O que fica junto e em ordem |
+   |---|---|---|
+   | `pos_transactions` | `transaction_id` | Os itens de uma mesma compra no caixa |
+   | `app_events` | `session_id` | Os eventos de uma sessão do app: abrir, buscar, ver produto, carrinho |
 
-### 4. Orquestração com Apache Airflow
-A execução do dbt (`trusted` → `refined`) é agendada a cada dois minutos via **Apache Airflow**, em vez de rodar só manualmente. A imagem do Airflow já vem com `dbt-trino` instalado (`configs/airflow/Dockerfile`) e a DAG roda os comandos dbt direto via `BashOperator`, sem Docker-in-Docker.
+   No Kafka UI, a coluna `Key` de cada mensagem mostra a chave, e a coluna `Partition`, para onde ela foi.
+2. No Kafka UI ([http://localhost:8083](http://localhost:8083)), abra `Topics` > `pos_transactions` > `Messages` e veja os eventos chegando. Exemplo de mensagem do caixa:
+   ```json
+   {
+     "transaction_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+     "event_timestamp": "2026-11-26T14:32:10.123456+00:00",
+     "store_id": "STORE-03",
+     "register_id": 2,
+     "employee_id": 7,
+     "customer_id": 123,
+     "product_id": 45,
+     "quantity": 2,
+     "unit_price": 19.9,
+     "discount": 0.05,
+     "payment_method": "credit_card"
+   }
+   ```
+3. O `spark_streaming` (`configs/spark/streaming_app.py`) lê os dois tópicos a cada 10 segundos e grava em `bronze.streaming.pos_transactions` e `bronze.streaming.app_events`. A bronze guarda o evento como chegou (`payload`), com a partição e o offset do Kafka. Acompanhe na Spark UI ([http://localhost:4040](http://localhost:4040)) ou consulte no SQL Lab:
+   ```sql
+   SELECT count(*) AS events,
+          count(DISTINCT json_extract_scalar(payload, '$.event_id')) AS unique_events
+   FROM bronze.streaming.app_events;
+   ```
+   A diferença entre as duas contagens são as duplicatas do app. A silver remove essas duplicatas no exercício 5.
+4. Acompanhe o streaming no dashboard **Acompanhamento do streaming**, em [http://localhost:8088/superset/dashboard/streaming/](http://localhost:8088/superset/dashboard/streaming/). Ele lê o dado bruto da bronze, onde um problema aparece primeiro, e se atualiza a cada 10 segundos:
 
-Rodar `dbt run` na mão (exercício 3) funciona bem enquanto você está testando — mas em produção ninguém quer ficar lembrando de disparar o pipeline toda hora. É esse papel que o Airflow assume: agenda a execução, garante a ordem entre as tasks (uma **DAG** — *Directed Acyclic Graph* — é literalmente um grafo de dependências entre tarefas), tenta de novo se algo falhar, e guarda o histórico de cada execução pra auditoria. É o mesmo princípio do dbt (dependências explícitas), só que num nível acima: o Airflow orquestra *quando* e *em que ordem* os comandos rodam, não *o que* cada model faz.
+   | Gráfico | O que mostra | Sinal de problema |
+   |---|---|---|
+   | Segundos desde o último evento | Há quanto tempo chegou o evento mais recente | O número só cresce: nada está chegando. |
+   | Eventos duplicados do app (%) | Reenvios do app depois de falhas de rede | Bem acima de 5%: o app está reenviando mais que o normal. |
+   | Eventos por minuto | Volume de cada tópico | Uma queda brusca: produtor ou job parado. |
+   | Latência até a bronze | Tempo entre o evento acontecer e ser gravado | Latência crescendo: o job não está dando conta. |
+   | Eventos por partição do Kafka | Distribuição entre as 3 partições de cada tópico | Uma partição muito maior que as outras: chave mal distribuída. |
+   | Tipos de evento do app | Buscas, visualizações, carrinho, checkout, avaliações | Um tipo some ou dispara: mudança no app ou no comportamento. |
 
-1. Acesse a UI do Airflow em [http://localhost:8089](http://localhost:8089) (usuário/senha: `admin`/`impacta2025`).
-2. A DAG `sales_lakehouse_dbt` (`volumes/airflow/dags/sales_lakehouse_dbt_dag.py`) roda a cada dois minutos (`schedule="*/2 * * * *"`) com 4 tasks em sequência:
-   `dbt_run_trusted` → `dbt_test_trusted` → `dbt_run_refined` → `dbt_test_refined`.
+   Repare na latência dos dois tópicos: o caixa grava cada venda na hora, e a latência fica perto do intervalo do job, 10 segundos. O app guarda os eventos da sessão e envia tudo ao final, então os primeiros eventos de uma sessão chegam com minutos de atraso. É o comportamento real de muitos apps, que economizam bateria e rede.
+5. Simule uma falha: pare o job de streaming e observe o dashboard por cerca de um minuto.
+   ```bash
+   docker compose stop spark_streaming
+   ```
+   O "segundos desde o último evento" começa a crescer, e os eventos por minuto caem a zero. Os produtores continuam publicando no Kafka: os eventos esperam no tópico. Suba o job de novo:
+   ```bash
+   docker compose --profile streaming up -d spark_streaming
+   ```
+   O job retoma do ponto onde parou, sem perder nem reprocessar eventos, porque o progresso fica no *checkpoint*, em `s3a://bronze/_checkpoints/`. No dashboard, o último evento volta a poucos segundos, e a latência sobe por um momento: são os eventos que esperaram no Kafka enquanto o job estava parado.
 
-> [!NOTE]
-> A DAG depende da camada `raw` existir de verdade — tanto `raw.sales_db.*` (exercício 1) quanto `raw.streaming.pos_transactions` (exercício 2). Se as tasks falharem com `ICEBERG_CATALOG_ERROR`, é sinal de que algum desses dois pré-requisitos ainda não foi feito. As tasks seguintes ficam `upstream_failed` em cascata até isso ser corrigido — não é um bug da DAG, é a dependência real entre as camadas.
+Deixe a camada rodando: o dbt usa as tabelas de streaming para construir a gold. Depois do exercício 5, se a memória apertar, pare só os serviços dela com `docker compose stop kafka kafka-ui pos_producer app_producer spark_streaming`. As tabelas continuam na bronze.
 
-Pra disparar a DAG manualmente use o botão "Trigger DAG" na UI ou:
-```bash
-docker exec modern-data-stack-airflow_scheduler-1 airflow dags trigger sales_lakehouse_dbt
+### 5. Orquestração com Airflow: lote e streaming juntos
+
+Com os eventos do caixa e do app na bronze, o dbt já consegue construir o projeto inteiro. Desta vez, quem roda o dbt é o Airflow. Até aqui, você disparou a ingestão à mão e rodou o dbt pela linha de comando, o que serve para testar. Em produção, o Airflow encadeia as etapas, respeita a ordem entre elas, tenta de novo quando uma tarefa falha e guarda o histórico.
+
+O pipeline em lote é dividido em três DAGs, uma por etapa, no arquivo `volumes/airflow/dags/sales_lakehouse_dag.py`:
+
+```mermaid
+flowchart TB
+    subgraph INGEST["DAG ingest_sales_db"]
+        direction LR
+        I1["ingest_sales_db<br/>Spark (DockerOperator)"]
+    end
+    subgraph SILVER["DAG dbt_silver"]
+        direction LR
+        S1["dbt_snapshot"] --> S2["dbt_run_silver"] --> S3["dbt_test_silver"]
+    end
+    subgraph GOLD["DAG dbt_gold"]
+        direction LR
+        G1["dbt_run_gold"] --> G2["dbt_test_gold"]
+    end
+
+    D1[("dataset<br/>bronze.sales_db")]
+    D2[("dataset<br/>silver.retail")]
+    D3[("dataset<br/>gold.marts")]
+
+    INGEST -- atualiza --> D1
+    D1 -. inicia .-> SILVER
+    SILVER -- atualiza --> D2
+    D2 -. inicia .-> GOLD
+    GOLD -- atualiza --> D3
 ```
 
-### 5. Conectando o Trino ao SuperSet
-O Superset não fala com o MinIO ou o Iceberg diretamente — ele consulta tudo via **Trino**, o mesmo motor SQL distribuído usado nos exercícios anteriores. Essa separação (ferramenta de BI → query engine → storage) é o que permite trocar a ferramenta de visualização sem mexer no resto do pipeline: qualquer tabela nova que o dbt criar já fica disponível pro Superset sem nenhuma configuração extra, porque a conexão é com o **catálogo** (`trusted`/`refined`), não com tabelas específicas.
+Uma DAG não chama a outra. Cada uma declara o **dataset** que produz e o dataset de que depende. Quando a etapa de cima atualiza o dataset, o Airflow inicia a a próxima DAG sozinho É o agendamento orientado a dados: a etapa roda quando o dado de que ela precisa muda, não num horário fixo. No Airflow 3, os datasets se chamam *assets*; a ideia é a mesma.
 
-1. Abra o Apache Superset em [http://localhost:8088](http://localhost:8088).
-2. Crie uma nova fonte de dados conectando ao Trino e consumindo a camada `trusted`:
-    - Clique em `Settings` (encontra-se no canto superior direito) > `Data Connections` > `+ Database` (botão azul próximo ao `Settings`).
-    - Selecione `Trino` como o tipo de banco de dados.
-    - Preencha as informações de conexão:
-        - `Display Name`: `Trusted`
-        - `SQLAlchemy URI`: `trino://admin@trino:8080/trusted`
+| DAG | Tarefas | Roda quando | Atualiza |
+|---|---|---|---|
+| `ingest_sales_db` | `ingest_sales_db` | Alguém dispara | `bronze.sales_db` |
+| `dbt_silver` | `dbt_snapshot`, `dbt_run_silver`, `dbt_test_silver` | `bronze.sales_db` muda | `silver.retail` |
+| `dbt_gold` | `dbt_run_gold`, `dbt_test_gold` | `silver.retail` muda | `gold.marts` |
 
-3. Crie uma nova fonte de dados conectando ao Trino e consumindo a camada `refined`:
-    - Clique em `Settings` > `Data Connections` > `+ Database`.
-    - Selecione `Trino` como o tipo de banco de dados.
-    - Preencha as informações de conexão:
-        - `Display Name`: `Refined`
-        - `SQLAlchemy URI`: `trino://admin@trino:8080/refined`
+1. No Airflow ([http://localhost:8089](http://localhost:8089)), abra o menu `Datasets` e veja o grafo: cada dataset liga a DAG que o produz à DAG que o consome.
+2. Ative as DAGs `dbt_silver` e `dbt_gold`. Elas nascem pausadas porque a gold depende das tabelas de streaming, que só existem a partir do exercício 4.
+3. Dispare a `ingest_sales_db` com o botão `Trigger DAG`. Quando a ingestão termina, a `dbt_silver` começa sozinha; quando os testes da silver passam, a `dbt_gold` começa. Acompanhe as três na tela inicial do Airflow e abra o log de `dbt_run_gold` para ver os modelos sendo construídos.
+4. Repare em `ingest_sales_db`. É um `DockerOperator`: o Airflow não processa o dado, ele pede ao Docker um container da imagem do Spark em lote e espera o fim. O Spark roda fora do Airflow, como rodaria num cluster. O Airflow chega ao Docker pelo `docker-proxy`, que libera só as chamadas de criar, iniciar e remover containers.
+5. Repare nos `default_args` das DAGs: se uma tarefa falha, o Airflow tenta de novo uma vez, 30 segundos depois (`retries` e `retry_delay`). Uma falha passageira, como uma queda de rede, costuma se resolver nesse tempo.
+6. Quando a `dbt_gold` terminar, explore pelo SQL Lab o que esta etapa acrescentou. São quatro peças, da silver até o que o dashboard consome.
 
-### 6. Explorando Dados com Apache Superset
-Esse exercício é de propósito incremental: primeiro contra `trusted`, escrevendo os joins na mão, pra você sentir o trabalho que o dbt está poupando; depois contra `refined`, onde esse trabalho já foi feito uma vez (no model) e fica disponível pra qualquer consulta seguinte. Repare como as queries da `refined` ficam mais curtas — esse é o ganho prático de modelar dados em vez de só empilhar SQL ad-hoc.
-
-> [!TIP]
-> As duas primeiras queries são pra praticar SQL Lab direto contra `trusted` (dados com testes de qualidade, sem os _joins/star_ schema do dbt). As de baixo já usam a camada `refined` — uma vez que o dbt rodou, o caminho recomendado é consultar `refined.marts.sales_performance`/`refined.marts.sales_omnichannel` (os data products) ou o star schema (`fct_sales` + `dim_*`) direto, sem repetir os joins de `trusted` toda vez.
-
-1. No Apache Superset, vá em `SQL` > `SQL Lab`, selecione a database `Trusted` e crie uma nova consulta SQL.
-    a. Produtos Mais Vendidos
-    ```sql
-    SELECT
-        p.product_name AS produto
-        , SUM(oi.quantity) AS total_vendido
-    FROM stg_order_items oi
-    JOIN stg_products p ON oi.product_id = p.product_id
-    GROUP BY p.product_name
-    ORDER BY total_vendido DESC
-    LIMIT 10;
-    ```
-
-    b. Clientes com Maior Gasto
-    ```sql
-    SELECT
-        c.customer_name AS cliente
-        , SUM(oi.quantity * oi.unit_price * (1 - oi.discount)) AS total_gasto
-    FROM stg_customers c
-    JOIN stg_orders o ON c.customer_id = o.customer_id
-    JOIN stg_order_items oi ON o.order_id = oi.order_id
-    GROUP BY 1
-    ORDER BY total_gasto DESC
-    LIMIT 10;
-    ```
-
-2. Depois de rodar `dbt run` e a camada `refined` estar construída, selecione a database `Refined` e crie uma nova consulta SQL.
-    c. Receita por Categoria de Produto (via data product `sales_performance`, sem joins)
-    ```sql
-    SELECT
-        product_category AS categoria
-        , SUM(line_revenue) AS receita_total
-    FROM marts.sales_performance
-    GROUP BY product_category
-    ORDER BY receita_total DESC;
-    ```
-
-    d. Receita Mensal por Região (via star schema `fct_sales` + `dim_date` + `dim_customer`)
-    ```sql
-    SELECT
-        d.year
-        , d.month
-        , c.region AS regiao
-        , SUM(f.line_revenue) AS receita_total
-    FROM marts.fct_sales f
-    JOIN marts.dim_date d ON d.date_day = f.order_date
-    JOIN marts.dim_customer c ON c.customer_id = f.customer_id
-    GROUP BY d.year, d.month, c.region
-    ORDER BY d.year, d.month, regiao;
-    ```
-
-    e. Tempo Médio entre Pedido e Envio por Categoria (via data product `sales_performance`)
-    ```sql
-    SELECT
-        product_category AS categoria
-        , AVG(DATE_DIFF('day', order_date, ship_date)) AS tempo_medio_envio_dias
-    FROM marts.sales_performance
-    WHERE ship_date IS NOT NULL
-    GROUP BY product_category
-    ORDER BY tempo_medio_envio_dias DESC;
-    ```
-
-    f. Receita por Canal — Online (lote) vs. In Store (streaming) (via data product `sales_omnichannel`)
-    ```sql
-    SELECT
-        channel AS canal
-        , COUNT(*) AS itens_vendidos
-        , SUM(line_revenue) AS receita_total
-    FROM marts.sales_omnichannel
-    GROUP BY channel
-    ORDER BY receita_total DESC;
-    ```
-
-    g. Receita por Minuto — Canal In Store, Tempo Real (via `fct_pos_sales`, que preserva `event_timestamp` em vez de só a data)
-    ```sql
-    SELECT
-        date_trunc('minute', event_timestamp) AS minuto
-        , SUM(line_revenue) AS receita_total
-    FROM marts.fct_pos_sales
-    WHERE event_timestamp >= current_timestamp - INTERVAL '2' HOUR
-    GROUP BY 1
-    ORDER BY 1;
-    ```
-
-    h. Receita por Dia da Semana (via data product `sales_omnichannel`) — sinaliza se faz sentido escalar mais vendedores em dias específicos
-    ```sql
-    SELECT
-        CASE day_of_week(sale_date)
-            WHEN 1 THEN 'Segunda' WHEN 2 THEN 'Terça' WHEN 3 THEN 'Quarta'
-            WHEN 4 THEN 'Quinta' WHEN 5 THEN 'Sexta' WHEN 6 THEN 'Sábado'
-            ELSE 'Domingo'
-        END AS dia_semana
-        , SUM(line_revenue) AS receita_total
-    FROM marts.sales_omnichannel
-    GROUP BY day_of_week(sale_date), 1
-    ORDER BY day_of_week(sale_date);
-    ```
-
-### 7. Dashboard de Vendas no Superset — Tempo Real + Histórico
-Esse exercício fecha o lab construindo, de fato, um dashboard que cruza a vendas em lote (canal `online`, do `sales_db`/Airflow) com as vendas em streaming (canal `in_store`, do Kafka/Spark) — os dois lados do diagrama no início da seção "Exercícios" convergindo em um único dashboard.
-
-"Omnichannel" é o termo de negócio pra exatamente o problema técnico que você resolveu nos exercícios 1–3: o cliente não enxerga (nem devia se importar) se a venda veio de um pipeline em lote ou de um stream em tempo real — ele só quer ver "quanto vendi hoje, em todos os canais". Mas um dashboard de varejo de verdade não para na comparação de canais: quem está na operação precisa de **visibilidade em tempo real** (o que está vendendo agora, nesta loja) e quem está planejando precisa de **histórico pra decisão** (em que dias/segmentos investir, onde o funil de pedidos está travando). É por isso que o dashboard abaixo é montado em três blocos, cada um respondendo a uma pergunta de negócio diferente.
-
-> [!NOTE]
-> O data product `sales_omnichannel` guarda `sale_date` só em granularidade de dia — ótimo pra comparar canais, mas insuficiente pra "tempo real" de verdade. Quem preserva o `event_timestamp` (granularidade de segundo) do canal `in_store` é o `fct_pos_sales`, então o Bloco 1 usa esse dataset em vez do omnichannel.
-
-1. Crie os datasets usados pelo dashboard (`Data` > `Datasets` > `+ Dataset`, `Database`: `Refined`, `Schema`: `marts`):
-    - `sales_omnichannel` — comparativo entre canais e histórico (Blocos 2 e 3).
-    - `fct_pos_sales` — granularidade de evento do canal `in_store`, alimenta o Bloco 1 (tempo real).
-    - `sales_performance` — canal `online`, com a coluna `status` (`completed`/`pending`/`cancelled`), usada no Bloco 3.
-
-2. No dataset `sales_omnichannel`, adicione a coluna calculada `week_day` (aba `Columns` do dataset > `+ Add item` > marque `Calculated column`):
-    ```sql
-    CASE day_of_week(sale_date)
-        WHEN 1 THEN 'Segunda' WHEN 2 THEN 'Terça' WHEN 3 THEN 'Quarta'
-        WHEN 4 THEN 'Quinta' WHEN 5 THEN 'Sexta' WHEN 6 THEN 'Sábado'
-        ELSE 'Domingo'
-    END
-    ```
-
-3. Crie os charts (`Charts` > `+ Chart`):
-
-    **Bloco 1 — Pulso em Tempo Real** (dataset `fct_pos_sales`)
-
-    a. **Receita Hoje (In Store)** (Big Number with Trendline): métrica `SUM(line_revenue)`, time column `event_timestamp`, time range `Today`. É o número que sobe sozinho enquanto o `pos_producer`/`spark_streaming` continuam rodando.
-
-    b. **Receita por Minuto — Últimas 2h (In Store)** (Line Chart): time column `event_timestamp` com time grain `Minute`, métrica `SUM(line_revenue)`, time range `Last 2 hours`. Versão visual da query g do exercício 6.
-
-    c. **Últimas Transações no PDV** (Table): colunas `event_timestamp`, `store_id`, `register_id`, `product_id`, `quantity`, `line_revenue`, ordenado por `event_timestamp` descendente, `Row limit` 20.
-
-    **Bloco 2 — Comparativo entre Canais** (dataset `sales_omnichannel`)
-
-    d. **Receita por Canal** (Pie Chart): dimensão `channel`, métrica `SUM(line_revenue)`. Mostra o peso relativo de online vs. in_store na receita total.
-
-    e. **Receita Diária por Canal** (Line Chart): eixo temporal (x-axis) `sale_date`, métrica `SUM(line_revenue)`, dimensão de série `channel`. Como o streaming alimenta o `in_store` continuamente e o `online` só atualiza quando o Airflow roda o dbt, esse gráfico evidencia a diferença de cadência entre os dois canais.
-
-    f. **Top Categorias por Canal** (Bar Chart): eixo `product_category`, métrica `SUM(line_revenue)`, dimensão de série `channel`. Em `Customize` > `Chart Options` > `Stacked Style` como `Stack`. Mostra se as categorias mais vendidas mudam dependendo do canal.
-
-    g. **Itens Vendidos por Canal** (Time-series table): métrica `COUNT(*)`, filtro/breakdown por `channel` — útil pra acompanhar o volume relativo (tipicamente o `online` tem muito mais itens acumulados que o `in_store`, que só roda enquanto o `spark_streaming` está de pé).
-
-    **Bloco 3 — Histórico para Tomada de Decisão**
-
-    h. **Receita Mensal por Região** (dataset `sales_omnichannel`, Bar Chart): x-axis `sale_date` com time grain `Month`, métrica `SUM(line_revenue)`, dimensão de série `customer_region`. Tendência de médio prazo por região, pra decisão de onde investir em marketing/estoque.
-
-    i. **Receita por Dia da Semana** (dataset `sales_omnichannel`, Bar Chart): eixo `dia_semana` (coluna calculada do passo 2), métrica `SUM(line_revenue)`. Sinaliza se vale escalar mais vendedores/estoque em dias específicos — versão visual da query h do exercício 6.
-
-    j. **Ticket Médio por Segmento de Cliente** (dataset `sales_omnichannel`, Bar Chart): eixo `customer_segment`, métrica `AVG(line_revenue)`. Ajuda a priorizar campanhas por segmento (`Consumer`, `Corporate`, `Home Office`).
-
-    k. **Pedidos por Status** (dataset `sales_performance`, Pie ou Bar Chart): dimensão `status`, métrica `COUNT(DISTINCT order_id)`. Só existe pro canal `online` — o PDV não tem estado de pedido pendente/cancelado — mas é o indicador clássico de saúde operacional (taxa de cancelamento).
-
-4. Monte o dashboard:
-    - Vá em `Dashboards` > `+ Dashboard`, dê um nome (ex.: "Vendas — Tempo Real & Histórico") e organize os charts em três linhas, seguindo os blocos acima.
-    - Adicione filtros nativos de dashboard por `channel`, por intervalo de `sale_date` e por `customer_region`, pra permitir comparar interativamente.
-    - Configure o auto-refresh do dashboard (ícone de relógio no canto superior direito > `Set auto-refresh interval` > 30 segundos), pra que o Bloco 1 atualize sozinho — é isso que torna o "tempo real" visível na prática, sem precisar recarregar a página.
-    - Salve o dashboard.
-
-5. Atualize os dados: rode `dbt run --select refined` de novo (manualmente ou via Airflow) depois que o `spark_streaming` tiver processado mais eventos, e observe o dashboard — o Bloco 1 deve se mover sozinho (auto-refresh + streaming), enquanto os Blocos 2 e 3 só avançam a cada execução do `dbt run --select refined` (manual ou pelo agendamento de 2 em 2 minutos do Airflow).
-
-### 8. (Opcional) Ingestão de Dados com Apache Nifi
-
-Diferente do exercício 1, que usa SQL direto via Trino (`CREATE TABLE ... AS SELECT`), o NiFi representa outro paradigma de ingestão: fluxos visuais, *low-code*, montados arrastando e conectando processadores em vez de escrever queries. É a abordagem comum quando a fonte não é um banco SQL (APIs REST, arquivos, filas) ou quando o time responsável pela integração não programa SQL no dia a dia. Vale comparar as duas abordagens depois de terminar este exercício: qual foi mais rápida de montar? Qual é mais fácil de revisar e versionar (um arquivo `.sql` em um PR vs. um fluxo gráfico exportado em XML)?
-
-> [!NOTE]
-> Esse exercício é independente do restante do pipeline: ele pratica um padrão alternativo de ingestão (NiFi extraindo do `sales_db` e gravando Parquet no MinIO), mas a camada `raw` que os exercícios 1–7 realmente usam é carregada via Trino (exercício 1) e via Spark Structured Streaming (exercício 2). O fluxo abaixo grava Parquet solto no bucket `raw`, fora do catálogo Iceberg — não é consumido pelo dbt.
-
-1. Crie um fluxo no Apache Nifi para ingestão de dados do `sales_db`.
-
-    a. Configure o `QueryDatabaseTable` para conectar ao banco do `sales_db` e extrair dados.
-    - No menu superior, clique em `Add Processor` e busque por `QueryDatabaseTable`.
-    - Arraste o processador para o canvas e clique duas vezes nele para configurar.
-    - Na aba `Properties`, configure as seguintes propriedades:
-        - `Database Connection Pooling Service`: Crie um serviço de conexão com o banco de dados.
-        - Em `Add Controller Service`, selecione `DBCPConnectionPool` e configure as propriedades:
-            - `Database Connection URL`: Defina a URL de conexão como `jdbc:postgresql://sales_db:5432/sales_db`.
-            - `Database Driver Class Name`: Defina como `org.postgresql.Driver`.
-            - `Database User`: Defina o usuário do banco de dados `sales_user`.
-            - `Database Password`: Defina a senha do banco de dados, por exemplo, `sales_pass`.
-            - Valide as configurações clicando em `Verification`.
-            - Em caso de sucesso, clique em `Apply` para salvar as configurações.
-        - Habilite o controller service clicando no botão ≡ e selecionando `Enable`.
-    - Nas configurações do `QueryDatabaseTable`, defina as seguintes propriedades:
-        - `Database Type`: Selecione `PostgreSQL`.
-        - `Table Name`: Defina como `customers`.
-    - Apenas para conhecimento, é possível fazer ingestões de dados incrementais, para isso, os seguintes parâmetros devem ser alterados:
-        - `Initial Load Strategy`: Selecione `Start at Beginning` para fazer uma carga completa ou configure o `Initial Load Strategy` como `Start at Current Maximum Values` para carregar controle de incremental.
-            - Caso queira testar o modo incremental, defina o `Maximum-value Columns` como `created_at`
-    - Por fim, altere o nível de log para `DEBUG` na aba `Settings`.
-    - Clique em `Apply` para salvar as configurações.
-
-    b. Use o `ConvertAvroToParquet` para converter os dados para o formato Parquet.
-    - Adicione um novo processador `ConvertAvroToParquet` ao canvas.
-    - Conecte o `QueryDatabaseTable` ao `ConvertAvroToParquet`.
-    - Clique duas vezes no processador `ConvertAvroToParquet` para configurar.
-    - Na aba `Properties`, configure as seguintes propriedades:
-        - `Compression Type`: Defina como `SNAPPY` para compressão dos dados.
-        - `Writer Version`: Defina como `PARQUET_2_0`.
-    - Clique em `Apply` para salvar as configurações.
-    
-    c. Use o `PutS3Object` para enviar os dados para o MinIO.
-    - Adicione um novo processador `PutS3Object` ao canvas.
-    - Em propriedades, adicione um novo `AWS Credentials Provider Service` e configure as credenciais do MinIO no serviço:
-        - `Access Key ID`: Defina como `4PRJYFLGzQYTnOJGH1gA`.
-        - `Secret Access Key`: Defina como `ovBkCsqh2cXNkyoteCzQMV5JWCUk5tHfsG1GwYbD`.
-        - Habilite o serviço clicando no botão ≡ e selecionando `Enable`.
-    - Adicione os parametros de configuração do bucket no MinIO:
-        - `Bucket`: Defina como `raw`.
-        - `Object Key`: Defina como `sales_db/customers/${filename}`.
-        - `Endpoint Override URL`: Defina como `http://minio:9000`.
-
-    d. Conecte o `ConvertAvroToParquet` ao `PutS3Object`.
-    e. Altere as `Relationships` do `ConvertAvroToParquet` `PutS3Object` para `success` e `failure`.
-    f. Altere o nível de log para `DEBUG`
-    g. Execute o fluxo clicando no botão de "play" no canto superior esquerdo do Apache Nifi.
-    h. Verifique se os dados foram enviados corretamente para o MinIO acessando o console em [http://localhost:9001](http://localhost:9001).
-
-- Lista de Tabelas do `sales_db`:
-
-    Schema |    Name      | Type  |
-    -------|--------------|-------|
-    public | customers    | table |
-    public | employees    | table |
-    public | products     | table |
-    public | orders       | table |
-    public | order_items  | table |
-
-2. Extraíndo todas as tabelas do `sales_db`.
-    a. Adicione um novo processador `ListDatabaseTables` ao canvas, para listar todas as tabelas do `sales_db`.
-    - Configure o processador `ListDatabaseTables` com as seguintes propriedades:
-        - `Database Connection Pooling Service`: Selecione o serviço de conexão criado anteriormente.
-        - `Schema Pattern`: public
-        - `Table Name Pattern`: `%` (para listar todas as tabelas).
-    
-    b. Adicione um novo processador `ExecuteSQL` ao canvas, para executar a consulta SQL de extração dos dados.
-    - Conecte o `ListDatabaseTables` ao `ExecuteSQL`.
-    - Configure o processador `ExecuteSQL` com as seguintes propriedades:
-        - `Database Connection Pooling Service`: Selecione o serviço de conexão criado anteriormente.
-        - `SQL Query`: Defina como `SELECT * FROM ${db.table.name}` para extrair todos os dados da tabela.
-    
-    c. Conecte o `ExecuteSQL` ao `ConvertAvroToParquet` para converter os dados extraídos.
-    
-    d. Conecte o `ConvertAvroToParquet` ao `PutS3Object` para enviar os dados convertidos para o MinIO.
-    
-    e. Modifique o `Object Key` do `PutS3Object` para incluir o nome da tabela:
-        - `Object Key`: Defina como `sales_db/${db.table.name}/${filename}`.
-    
-    f. Execute o fluxo clicando no botão de "play".
-    
-    g. Verifique se os dados foram enviados corretamente para o MinIO acessando o console em [http://localhost:9001](http://localhost:9001).
-
-### 9. (Opcional) Manutenção de Tabelas Iceberg
-
-Cada escrita numa tabela Iceberg — uma `CTAS` (exercício 1) ou um micro-batch do `spark_streaming` (exercício 2) — não sobrescreve nada: ela cria um novo **snapshot** e novos arquivos de dados, mantendo os anteriores intactos. É assim que o Iceberg viabiliza *time travel* e leitura concorrente sem lock. O preço dessa imutabilidade é que, sem manutenção, o número de snapshots e de arquivos pequenos só cresce — e isso pesa no `SELECT` (mais arquivos pra abrir) e no armazenamento (snapshots antigos seguram arquivos que, de outra forma, já poderiam ser removidos). Esse é o tipo de trabalho que não aparece na hora de escrever o pipeline, mas que toda lakehouse em produção precisa rodar periodicamente.
-
-A tabela `raw.streaming.pos_transactions` é o melhor laboratório pra isso: o `spark_streaming` grava nela a cada 10 segundos (exercício 2), então, depois de rodar por um tempo, ela acumula muitos arquivos pequenos e muitos snapshots — exatamente o cenário que a manutenção resolve.
-
-> [!NOTE]
-> Esse exercício é independente do restante do pipeline: ele não cria dado novo, só compacta e limpa o que já foi gravado nos exercícios 1–3. Pode ser repetido a qualquer momento, em qualquer tabela Iceberg do ambiente — os comandos abaixo usam `raw.streaming.pos_transactions` como exemplo porque é a tabela que mais acumula arquivos pequenos, mas funcionam do mesmo jeito em `raw.sales_db.*` ou nas tabelas de `trusted`/`refined`.
-
-1. Inspecione os metadados da tabela antes de qualquer manutenção, usando as tabelas de metadados que o Iceberg expõe automaticamente (sufixo `$snapshots`, `$files`, `$history`):
-   ```bash
-   # Quantos snapshots a tabela já acumulou
-   docker compose exec -T trino trino --execute "SELECT * FROM raw.streaming.\"pos_transactions\$snapshots\" ORDER BY committed_at DESC"
-
-   # Quantos arquivos de dados existem e o tamanho de cada um
-   docker compose exec -T trino trino --execute "SELECT file_path, file_size_in_bytes, record_count FROM raw.streaming.\"pos_transactions\$files\""
+   **a) A silver do streaming tira as duplicatas.** No exercício 4, você viu que o app reenvia cerca de 5% dos eventos depois de uma falha de rede. A bronze guarda as duas cópias, porque é o registro do que chegou. Os modelos `stg_app_events` e `stg_pos_transactions` ficam só com a primeira cópia de cada evento, pela ordem do offset no Kafka (`row_number()`). Compare:
+   ```sql
+   SELECT
+       (SELECT count(*) FROM bronze.streaming.app_events) AS bronze,
+       (SELECT count(*) FROM silver.retail.stg_app_events) AS silver;
    ```
-   Com o `spark_streaming` rodando há algum tempo, é comum ver dezenas de arquivos pequenos (um ou poucos por micro-batch) em vez de poucos arquivos bem dimensionados.
+   A diferença são as duplicatas. Sem essa limpeza, as sessões e as visualizações do app sairiam infladas.
 
-2. Compacte os arquivos pequenos num conjunto menor de arquivos maiores (*bin-packing*) com o procedimento `optimize`:
-   ```bash
-   docker compose exec -T trino trino --execute "ALTER TABLE raw.streaming.pos_transactions EXECUTE optimize"
+   **b) A `fct_sales` junta lote e streaming numa tabela só.** Cada linha é um item vendido, em qualquer canal: as vendas online (`app` e `web`) vêm do lote do `sales_db`; as da loja física (`store`), do streaming do caixa. Veja a divisão por canal:
+   ```sql
+   SELECT channel, count(*) AS itens, sum(net_amount) AS receita
+   FROM gold.marts.fct_sales
+   WHERE NOT is_canceled
+   GROUP BY channel
+   ORDER BY receita DESC;
    ```
-   Repita a consulta a `$files` do passo 1 e compare: o `optimize` não apaga o histórico (ele cria um novo snapshot com os dados reorganizados), mas reduz bastante o número de arquivos que uma leitura precisa abrir.
+   Cada venda aponta para a versão do cliente válida no momento da compra (`customer_sk`), pela `dim_customer` do exercício 3. Uma venda de antes da mudança de nível do `C-4821` continua ligada ao nível antigo.
 
-3. Expire os snapshots antigos que o `optimize` (e os micro-batches anteriores) deixaram para trás, com `expire_snapshots`:
-   ```bash
-   docker compose exec -T trino trino --execute "ALTER TABLE raw.streaming.pos_transactions EXECUTE expire_snapshots(retention_threshold => '0d')"
+   **c) A `customer_quarter_activity` prepara a métrica.** Ela tem uma linha por cliente ativo em cada fechamento de trimestre: quantos pedidos ele fez nos 90 dias até o fechamento (`orders_90d`), se recomprou (`repurchased`, 2 pedidos ou mais) e se teve uma entrega atrasada no período (`had_late_delivery`).
+   ```sql
+   SELECT year_quarter, count(*) AS clientes_ativos, count_if(repurchased) AS recompraram
+   FROM gold.marts.customer_quarter_activity
+   GROUP BY year_quarter
+   ORDER BY year_quarter;
    ```
-   Em produção, `retention_threshold` costuma ficar em dias (ex.: `'7d'`), para preservar uma janela de *time travel*/rollback. Aqui, usar `'0d'` é só para enxergar o efeito imediatamente em ambiente de laboratório — confira de novo `$snapshots` e note que só o snapshot mais recente permanece.
 
-4. Remova do object storage os arquivos físicos que ficaram órfãos (sem nenhum snapshot vivo apontando para eles) depois da expiração, com `remove_orphan_files`:
-   ```bash
-   docker compose exec -T trino trino --execute "ALTER TABLE raw.streaming.pos_transactions EXECUTE remove_orphan_files(retention_threshold => '0d')"
+   **d) Os data products são o que o BI consome.** Ficam em `models/gold/data_products/` e não são só tabelas: cada um tem dono, descrição e regra escritos em `_data_products.yml`. Abra o arquivo e veja a `repurchase_90d`:
+   - **Dono** (`meta.owner`): a área que responde pela métrica, aqui o Marketing.
+   - **Definição única:** a regra da recompra está escrita uma vez, no modelo e na descrição. Qualquer ferramenta que leia a tabela usa o mesmo número.
+   - **Contrato** (`contract: enforced: true`): o nome e o tipo de cada coluna são fixos. Se alguém mudar o modelo e quebrar uma coluna, o dbt falha antes de publicar, e o dashboard não quebra.
+
+   A própria descrição avisa como somar: para juntar regiões ou níveis, some os clientes e divida; não tire a média das taxas. Veja a recompra por trimestre:
+   ```sql
+   SELECT
+       year_quarter,
+       sum(active_customers) AS ativos,
+       sum(repurchasing_customers) AS recompraram,
+       round(sum(repurchasing_customers) * 1.0 / sum(active_customers), 3) AS recompra
+   FROM gold.marts.repurchase_90d
+   WHERE is_complete
+   GROUP BY year_quarter
+   ORDER BY year_quarter;
    ```
-   É esse passo que efetivamente libera espaço no MinIO — `expire_snapshots` apenas remove a *referência* do metadado; `remove_orphan_files` é quem apaga o arquivo Parquet em si.
+   O `is_complete` deixa de fora o trimestre em andamento, que ainda não tem todos os dados. Os cinco data products e a pergunta que cada um responde:
 
-5. Para fixar a diferença entre os três procedimentos: `optimize` resolve o problema de *leitura* (muitos arquivos pequenos); `expire_snapshots` resolve o problema de *metadado* (histórico que cresce sem necessidade); `remove_orphan_files` resolve o problema de *armazenamento* (arquivos que ninguém mais referencia, mas que continuam ocupando espaço). As três rotinas costumam ser agendadas juntas, periodicamente — assim como o `dbt run` é agendado no exercício 4, daria para acrescentar uma task de manutenção à DAG do Airflow, rodando com uma cadência mais espaçada (ex.: diária) do que o `dbt run`.
+   | Data product | Pergunta que responde |
+   |---|---|
+   | `repurchase_90d` | Quanto é a recompra, por trimestre, região e nível de fidelidade? |
+   | `repurchase_by_delivery` | Quem recebeu com atraso volta a comprar no trimestre seguinte? |
+   | `delivery_performance` | Qual a taxa de atraso por trimestre, região e transportadora? |
+   | `sales_by_channel` | Quanto cada canal (app, web, loja) vende por dia? |
+   | `churn_risk` | Quais clientes estão em risco de não voltar, e por quê? |
+
+   No exercício 6, o dashboard do Superset lê esses data products para investigar a queda da recompra.
+
+Quem atualiza o dataset de cada camada é a tarefa de **teste**. Se um teste da silver falha, o dataset `silver.retail` não muda, a `dbt_gold` não roda, e o dashboard continua mostrando o dado da execução anterior, em vez de um dado errado.
+
+No lab, a ingestão é disparada à mão para você controlar cada exercício. Em produção, ela teria um agendamento, por exemplo a cada 15 minutos, e o resto da cadeia seguiria sozinho.
+
+### 6. Investigar no Superset
+
+Agora o pipeline está completo, e é hora de responder à pergunta do lab: **a recompra caiu; por quê, e quem a empresa deve chamar de volta?** A investigação segue o caminho de qualquer análise de causa: confirmar o sintoma, localizar onde ele acontece, levantar uma hipótese, testar a hipótese e só então agir.
+
+O dashboard **Recompra do varejo** já vem pronto. Ele é importado de `configs/superset/dashboards/recompra/` quando o Superset sobe, e lê só os data products da gold pela conexão `Lakehouse`. Nenhum gráfico lê tabela da silver ou da bronze: o BI consome o que tem dono e definição.
+
+Abra [http://localhost:8088/superset/dashboard/recompra/](http://localhost:8088/superset/dashboard/recompra/). Se os gráficos aparecerem vazios, confira se a `dbt_gold` terminou no exercício 5. Para cada passo abaixo, anote a sua resposta antes de seguir; as respostas esperadas ficam no fim do exercício.
+
+1. **Confirme o sintoma.** No número **Recompra em 90 dias (último trimestre fechado)**, compare o trimestre fechado mais recente com o anterior.
+   - Pergunta: a recompra caiu mesmo? Quantos pontos?
+   - Por que começar aqui: antes de procurar uma causa, confirme que o problema existe e qual é o tamanho dele. Uma variação pequena pode ser ruído.
+2. **Localize onde caiu.** No gráfico **Recompra em 90 dias por região**, veja a recompra de cada região ao longo dos trimestres.
+   - Pergunta: a queda é geral ou se concentra em algumas regiões? Quais?
+   - Cuidado: isso mostra **onde** a recompra caiu, não **por quê**. Uma região é um lugar, não uma causa. Algo que acontece nessa região é que explica a queda.
+3. **Levante uma hipótese.** O que mudou na experiência dos clientes dessas regiões? Uma candidata é a entrega: quem recebe com atraso pode não voltar. No gráfico **Taxa de atraso por transportadora**, veja como a taxa de atraso de cada transportadora evolui.
+   - Pergunta: alguma transportadora piorou? A partir de quando? Ela atende as regiões do passo 2?
+4. **Teste a hipótese.** No gráfico **Voltaram a comprar no trimestre seguinte**, compare quem recebeu entregas de 2026-Q2 no prazo com quem recebeu com atraso.
+   - Pergunta: quem recebeu com atraso volta a comprar menos?
+
+   O gráfico junta todas as regiões. Para separar o efeito do atraso do efeito da região, compare clientes **da mesma região** com e sem atraso. Abra o SQL Lab (`SQL` > `SQL Lab`, database `Lakehouse`) e rode:
+   ```sql
+   SELECT
+       region,
+       delivery_experience,
+       SUM(customers_delivered) AS customers,
+       ROUND(SUM(returned_next_quarter) * 1.0 / SUM(customers_delivered), 3) AS return_rate
+   FROM gold.marts.repurchase_by_delivery
+   WHERE delivery_quarter = '2026-Q2'
+   GROUP BY region, delivery_experience
+   ORDER BY region, delivery_experience;
+   ```
+   Como ler: para cada região, compare a linha `late` com a `on_time`. Se o atraso é a causa, a taxa de retorno de quem recebeu com atraso é menor **em todas as regiões**, inclusive nas que não caíram. Nesse caso, as regiões do passo 2 caíram porque concentraram mais atrasos, e não por serem quem são.
+5. **Decida a ação.** A causa sugere duas frentes: resolver a origem do atraso e recuperar quem já foi afetado. Para a segunda, o número **Clientes com risco alto de churn** e a tabela **Clientes em risco alto: lista para a campanha** mostram quem chamar. Monte a lista no SQL Lab:
+   ```sql
+   SELECT customer_code, region, loyalty_tier, days_since_last_order,
+          last_delivery_late, app_sessions_30d, worst_rating_30d, churn_score
+   FROM gold.marts.churn_risk
+   WHERE churn_risk = 'high'
+   ORDER BY churn_score DESC, days_since_last_order;
+   ```
+   O `churn_score` vai de 0 a 1 e soma quatro sinais, cada um com um peso:
+
+   | Sinal | Peso | De onde vem |
+   |---|---|---|
+   | Sem pedido há mais de 60 dias | 0,35 | Lote (`sales_db`) |
+   | Última entrega atrasada | 0,35 | Lote (`sales_db`) |
+   | Nenhuma sessão no app nos últimos 30 dias | 0,15 | Streaming (app) |
+   | Avaliação ruim no app (nota 1 ou 2) nos últimos 30 dias | 0,15 | Streaming (app) |
+
+   Com 0,65 ou mais, o risco é alto; com 0,35 ou mais, médio. Quem não compra há mais de 180 dias já é considerado perdido (`churned`) e fica fora da campanha: ela mira quem ainda dá para reter. Repare que a decisão usa dado do banco e do app juntos, o motivo de o lab ter as duas ingestões. Uma regra simples e com pesos explícitos também tem uma vantagem: o Marketing consegue explicar por que cada cliente entrou na lista.
+6. **Versione o dashboard.** Um dashboard também é código. Para mudar e guardar a mudança no Git: edite no Superset, exporte (`...` > `Download` > `Export to YAML`) e substitua o conteúdo de `configs/superset/dashboards/recompra/` pelo ZIP exportado. Na próxima subida, o Superset importa a versão nova.
+
+<details>
+<summary>O que você deve encontrar (abra depois de investigar)</summary>
+
+- A recompra de 2026-Q3 cai cerca de 2,5 pontos em relação ao trimestre anterior. A queda se concentra no Nordeste e no Norte.
+- A partir de maio de 2026, a transportadora Rota Norte, que atende essas duas regiões, passa a atrasar cerca de 45% das entregas. As outras transportadoras ficam entre 8% e 11%.
+- Em todas as regiões, quem recebeu com atraso volta a comprar muito menos no trimestre seguinte. A região não é a causa; o atraso é.
+- Ação: renegociar ou trocar a transportadora e chamar de volta os clientes de risco alto da lista de churn.
+
+</details>
+
+### 7. (Opcional) Manutenção de tabelas Iceberg
+
+Cada escrita numa tabela Iceberg cria um **snapshot** novo e arquivos novos, sem apagar os anteriores. É isso que permite *time travel* e leitura concorrente sem lock. Sem manutenção, os arquivos pequenos e os snapshots antigos se acumulam: a leitura fica mais lenta e o armazenamento cresce.
+
+A tabela `bronze.streaming.app_events` é a melhor para praticar: o streaming grava nela a cada 10 segundos. Os comandos funcionam do mesmo jeito em qualquer tabela Iceberg do lab.
+
+1. Veja no SQL Lab quantos snapshots e arquivos a tabela acumulou:
+   ```sql
+   SELECT count(*) AS snapshots FROM bronze.streaming."app_events$snapshots";
+   ```
+   ```sql
+   SELECT count(*) AS files, sum(file_size_in_bytes) AS bytes FROM bronze.streaming."app_events$files";
+   ```
+   Os passos seguintes alteram a tabela. A conexão do Superset só permite leitura, então eles rodam pelo Trino na linha de comando. Repita as duas consultas no fim para ver o efeito.
+2. Compacte os arquivos pequenos (resolve a **leitura**):
+   ```bash
+   docker compose exec -T trino trino --execute "ALTER TABLE bronze.streaming.app_events EXECUTE optimize"
+   ```
+3. Expire os snapshots antigos (resolve o **metadado** e libera o **armazenamento**):
+   ```bash
+   docker compose exec -T trino trino --execute "ALTER TABLE bronze.streaming.app_events EXECUTE expire_snapshots(retention_threshold => '0d')"
+   ```
+   O comando apaga os snapshots mais antigos que o limite e os arquivos que só eles usavam. Depois disso, o *time travel* para essas versões deixa de funcionar.
+
+   Em produção, a retenção fica em dias (por exemplo, `'7d'`) para preservar uma janela de *time travel*. O valor `'0d'` serve só para ver o efeito no lab. O Trino recusa valores abaixo de 7 dias por padrão; os catálogos do lab liberam esse limite com `iceberg.expire-snapshots.min-retention=0d` e `iceberg.remove-orphan-files.min-retention=0d`.
+4. Apague os arquivos órfãos (limpa os **restos**):
+   ```bash
+   docker compose exec -T trino trino --execute "ALTER TABLE bronze.streaming.app_events EXECUTE remove_orphan_files(retention_threshold => '0d')"
+   ```
+   Um arquivo órfão está na pasta da tabela, mas nenhum metadado o conhece, como o resto de uma escrita que falhou no meio. O `expire_snapshots` não enxerga esses arquivos, porque eles nunca entraram num snapshot.
+
+As três rotinas costumam rodar juntas, uma vez por dia. Uma tarefa de manutenção na DAG do Airflow resolveria isso.
+
+## Recomeçar do zero
+
+Para pausar o lab sem perder dados, pare todas as camadas e, depois, suba de novo só as que você vai usar:
+
+```bash
+docker compose --profile batch --profile streaming --profile airflow stop
+docker compose start                        # só o núcleo
+docker compose --profile streaming start    # núcleo + streaming
+```
+
+> [!WARNING]
+> `docker compose down` remove os containers, e o lakehouse vai junto: os arquivos do SeaweedFS e o catálogo do Lakekeeper ficam dentro deles. Na próxima subida, dispare de novo a ingestão (exercício 2) com as DAGs `dbt_silver` e `dbt_gold` ativas: o Airflow refaz a silver e a gold em seguida.
+
+Os exercícios também alteram o `sales_db` (o pedido novo do exercício 2 e o nível do cliente `C-4821` no exercício 3), que fica em `volumes/sales/` e sobrevive ao `down`. Para voltar tudo ao estado original:
+
+```bash
+docker compose --profile batch --profile streaming --profile airflow down -v
+# Linux/Mac
+rm -rf volumes/sales/data volumes/sales/.user_scripts_initialized
+# Windows (PowerShell)
+Remove-Item -Recurse -Force volumes/sales/data, volumes/sales/.user_scripts_initialized
+```
+
+Na próxima subida, o PostgreSQL recria o banco a partir de `configs/sales/`.
