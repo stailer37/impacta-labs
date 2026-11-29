@@ -1,0 +1,30 @@
+slice_name: 'Voltaram a comprar no trimestre seguinte: entregas de 2026-Q2 no prazo
+  e com atraso'
+description: null
+certified_by: null
+certification_details: null
+viz_type: echarts_timeseries_bar
+params:
+  viz_type: echarts_timeseries_bar
+  x_axis: region
+  metrics:
+  - expressionType: SQL
+    sqlExpression: SUM(returned_next_quarter) * 1.0 / SUM(customers_delivered)
+    label: Voltaram a comprar
+  groupby:
+  - delivery_experience
+  adhoc_filters:
+  - expressionType: SQL
+    sqlExpression: delivery_quarter = '2026-Q2'
+    clause: WHERE
+  y_axis_format: .0%
+  show_value: true
+  show_legend: true
+  row_limit: 10000
+  time_range: No filter
+  datasource: 2__table
+query_context: null
+cache_timeout: null
+uuid: 90360b7a-51a8-4f54-9639-d980d9204aff
+version: 1.0.0
+dataset_uuid: fd01f37a-0aff-4fc3-8475-6f2cfca2980c

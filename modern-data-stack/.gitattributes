@@ -1,0 +1,4 @@
+# Os scripts .sh rodam dentro de containers Linux. No Windows, com core.autocrlf=true, o Git os
+# entregaria com CRLF, e o bash falharia ("$'\r': command not found"). Os .bat precisam de CRLF.
+*.sh text eol=lf
+*.bat text eol=crlf

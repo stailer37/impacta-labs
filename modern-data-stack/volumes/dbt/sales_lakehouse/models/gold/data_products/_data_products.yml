@@ -1,0 +1,97 @@
+version: 2
+
+# Data products: tabelas com dono, contrato e definição de métrica, prontas para o BI consumir.
+# O BI lê daqui, e não de fct_* e dim_*, que são detalhes internos da gold.
+
+models:
+  - name: repurchase_90d
+    description: |
+      Métrica de recompra em 90 dias, por trimestre, região e loyalty_tier.
+
+      **Definição (fixa, a mesma em qualquer ferramenta):**
+      - Base: clientes ativos, com 1 ou mais pedidos nos 90 dias até o fechamento do trimestre.
+      - Recompra: a fração desses clientes com 2 ou mais pedidos no mesmo período.
+      - Exclui: pedidos cancelados.
+      - Canais: todos (app, web e loja física com cliente identificado).
+      - Região e loyalty_tier: os da versão do cliente válida no fechamento (SCD tipo 2).
+
+      Para somar regiões ou níveis, some active_customers e repurchasing_customers e divida;
+      não tire a média de repurchase_rate.
+    meta:
+      owner: Marketing
+      domain: customer
+      metric: repurchase_90d
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: period_end
+        description: Último dia do trimestre.
+        data_type: date
+        data_tests: [not_null]
+      - name: year_quarter
+        description: Trimestre no formato 2026-Q3.
+        data_type: varchar
+      - name: is_complete
+        description: Falso para o trimestre em andamento, que ainda não tem todos os dados.
+        data_type: boolean
+      - name: region
+        data_type: varchar
+      - name: loyalty_tier
+        data_type: varchar
+      - name: active_customers
+        description: Clientes com 1 ou mais pedidos não cancelados nos 90 dias.
+        data_type: bigint
+      - name: repurchasing_customers
+        description: Clientes com 2 ou mais pedidos não cancelados nos 90 dias.
+        data_type: bigint
+      - name: repurchase_rate
+        description: repurchasing_customers / active_customers.
+        data_type: double
+
+  - name: repurchase_by_delivery
+    description: >
+      Coorte de entregas: clientes que receberam pedido no trimestre, com e sem atraso, e quantos
+      voltaram a comprar no trimestre seguinte, por região. É a tabela que responde "a queda
+      vem de quem teve entrega atrasada?". is_complete é falso enquanto o trimestre seguinte
+      não fechou.
+    meta:
+      owner: Marketing
+      domain: customer
+    columns:
+      - name: delivery_experience
+        description: late se pelo menos uma entrega do cliente no trimestre atrasou; on_time caso contrário.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['late', 'on_time']
+
+  - name: delivery_performance
+    description: Taxa de atraso e atraso médio por trimestre, região e transportadora.
+    meta:
+      owner: Operations
+      domain: logistics
+
+  - name: sales_by_channel
+    description: Pedidos, itens e receita por dia e canal (app, web e loja física).
+    meta:
+      owner: Sales
+      domain: sales
+
+  - name: churn_risk
+    description: >
+      Risco de churn por cliente, com os sinais que o explicam: dias desde o último pedido,
+      última entrega atrasada, sessões no app nos últimos 30 dias e pior avaliação no período.
+      churn_score vai de 0 a 1; churn_risk é high (>= 0.65), medium (>= 0.35) ou low. Quem não
+      compra há mais de 180 dias fica como churned: já saiu, e não é alvo da campanha de retenção.
+    meta:
+      owner: Marketing
+      domain: customer
+    columns:
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: churn_risk
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['high', 'medium', 'low', 'churned']

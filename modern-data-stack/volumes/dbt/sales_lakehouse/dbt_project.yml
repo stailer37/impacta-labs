@@ -1,19 +1,27 @@
 name: 'sales_lakehouse'
-version: '1.0.0'
+version: '2.0.0'
 config-version: 2
 
 profile: 'sales_lakehouse'
 
 model-paths: ["models"]
+snapshot-paths: ["snapshots"]
 clean-targets: ["target", "dbt_packages"]
 
+# Arquitetura medalhão: a bronze é carregada pelo Spark (lote e streaming); o dbt constrói
+# a silver (limpa, tipada, sem duplicatas) e a gold (modelo dimensional e data products).
 models:
   sales_lakehouse:
-    trusted:
+    silver:
       +materialized: table
-      +database: trusted
-      +schema: sales_db
-    refined:
+      +database: silver
+      +schema: retail
+    gold:
       +materialized: table
-      +database: refined
+      +database: gold
       +schema: marts
+
+snapshots:
+  sales_lakehouse:
+    +target_database: silver
+    +target_schema: snapshots

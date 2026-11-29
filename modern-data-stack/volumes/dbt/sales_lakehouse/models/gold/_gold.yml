@@ -1,0 +1,74 @@
+version: 2
+
+models:
+  - name: dim_customer
+    description: >
+      Cliente com histórico (SCD tipo 2), a partir do snapshot customers_snapshot. Uma linha por
+      versão; valid_from e valid_to delimitam quando cada versão valia. A primeira versão vale
+      desde o cadastro do cliente.
+    columns:
+      - name: customer_sk
+        description: Chave substituta da versão do cliente.
+        data_tests: [unique, not_null]
+      - name: customer_id
+        description: Chave do cliente no sistema de origem. Repete-se entre as versões.
+        data_tests: [not_null]
+
+  - name: dim_date
+    description: "Calendário de 2024-10 a 2027-12."
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]
+
+  - name: dim_channel
+    description: Canais de venda. app e web são digitais; store é a loja física.
+    columns:
+      - name: channel
+        data_tests: [unique, not_null]
+
+  - name: dim_product
+    columns:
+      - name: product_id
+        data_tests: [unique, not_null]
+
+  - name: dim_store
+    columns:
+      - name: store_id
+        data_tests: [unique, not_null]
+
+  - name: fct_sales
+    description: >
+      Vendas omnichannel. Grão: um item vendido. Online (app e web) vem do lote do sales_db;
+      loja física vem do streaming do PDV. customer_sk aponta para a versão do cliente válida
+      no momento da venda.
+    columns:
+      - name: sales_line_id
+        data_tests: [unique, not_null]
+      - name: channel
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_channel')
+                field: channel
+      - name: product_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_id
+
+  - name: fct_shipments
+    description: "Entregas dos pedidos online. Grão: uma entrega."
+    columns:
+      - name: shipment_id
+        data_tests: [unique, not_null]
+
+  - name: customer_quarter_activity
+    description: >
+      Base da recompra: uma linha por cliente ativo (1 ou mais pedidos não cancelados nos 90 dias)
+      em cada fechamento de trimestre, com região e loyalty_tier da versão válida no fechamento.
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "cast(period_end as varchar) || '-' || cast(customer_id as varchar)"

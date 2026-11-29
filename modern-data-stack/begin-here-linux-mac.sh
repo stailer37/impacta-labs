@@ -1,35 +1,21 @@
 #!/bin/bash
-if [ ! -f ./configs/nifi/nifi-hadoop-libraries-nar-2.4.0.nar ]; then
-    curl -o ./configs/nifi/nifi-hadoop-libraries-nar-2.4.0.nar https://repo.maven.apache.org/maven2/org/apache/nifi/nifi-hadoop-libraries-nar/2.4.0/nifi-hadoop-libraries-nar-2.4.0.nar
-    if [ $? -ne 0 ]; then
-        echo "Failed to download nifi-hadoop-libraries-nar-2.4.0.nar"
-        exit 1
-    fi
-else
-    echo "nifi-hadoop-libraries-nar-2.4.0.nar already exists, skipping download."
-fi
+# Starts the lab core (storage, catalog, Trino, sales_db and Superset). Each argument adds a layer:
+#   bash begin-here-linux-mac.sh            core only
+#   bash begin-here-linux-mac.sh streaming  core + Kafka, producers and Spark Streaming
+#   bash begin-here-linux-mac.sh airflow    core + Airflow
+#   bash begin-here-linux-mac.sh all        everything
+set -e
 
-if [ ! -f ./configs/nifi/nifi-parquet-nar-2.4.0.nar ]; then
-    curl -o ./configs/nifi/nifi-parquet-nar-2.4.0.nar https://repo.maven.apache.org/maven2/org/apache/nifi/nifi-parquet-nar/2.4.0/nifi-parquet-nar-2.4.0.nar
-    if [ $? -ne 0 ]; then
-        echo "Failed to download nifi-parquet-nar-2.4.0.nar"
-        exit 1
-    fi
-else
-    echo "nifi-parquet-nar-2.4.0.nar already exists, skipping download."
-fi
-echo "Checked required NAR files."
+profiles=()
+for layer in "$@"; do
+  case "$layer" in
+    streaming|airflow) profiles+=(--profile "$layer") ;;
+    all) profiles+=(--profile streaming --profile airflow) ;;
+    *) echo "Camada desconhecida: $layer (use streaming, airflow ou all)"; exit 1 ;;
+  esac
+done
 
-if [ ! -f ./configs/nifi/postgresql-42.7.5.jar ]; then
-    curl -o ./configs/nifi/postgresql-42.7.5.jar https://jdbc.postgresql.org/download/postgresql-42.7.5.jar
-    if [ $? -ne 0 ]; then
-        echo "Failed to download postgresql-42.7.5.jar"
-        exit 1
-    fi
-else
-    echo "postgresql-42.7.5.jar already exists, skipping download."
-fi
-echo "Checked PostgreSQL JDBC driver."
-
-docker compose -f docker-compose.yml up -d
+# The Spark batch image is built up front: exercise 2 and the Airflow DAG run it.
+docker compose --profile batch build spark_batch
+docker compose "${profiles[@]}" up -d
 echo "Modern Data Stack is starting up..."

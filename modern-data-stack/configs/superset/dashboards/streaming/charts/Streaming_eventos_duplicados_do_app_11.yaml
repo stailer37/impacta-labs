@@ -1,0 +1,101 @@
+slice_name: 'Streaming: eventos duplicados do app (%)'
+description: null
+certified_by: null
+certification_details: null
+viz_type: big_number_total
+params:
+  datasource: 6__table
+  viz_type: big_number_total
+  slice_id: 11
+  matrixify_enable: false
+  matrixify_mode_columns: disabled
+  matrixify_dimension_selection_mode_columns: members
+  matrixify_dimension_columns:
+    dimension: ''
+    values: []
+  matrixify_topn_value_columns: 10
+  matrixify_all_sort_by_columns: a_to_z
+  matrixify_topn_order_columns: true
+  matrixify_show_column_headers: true
+  matrixify_fit_columns_dynamically: true
+  matrixify_mode_rows: disabled
+  matrixify_dimension_selection_mode_rows: members
+  matrixify_dimension_rows:
+    dimension: ''
+    values: []
+  matrixify_topn_value_rows: 10
+  matrixify_all_sort_by_rows: a_to_z
+  matrixify_topn_order_rows: true
+  matrixify_show_row_labels: true
+  matrixify_row_height: 300
+  matrixify_charts_per_row: 4
+  matrixify_cell_title_template: ''
+  metric:
+    expressionType: SQL
+    label: '% de eventos duplicados'
+    sqlExpression: ROUND(100.0 * (COUNT(*) - COUNT(DISTINCT event_id)) / COUNT(*),
+      1)
+  adhoc_filters:
+  - clause: WHERE
+    subject: ingestion_timestamp
+    operator: TEMPORAL_RANGE
+    comparator: No filter
+    expressionType: SIMPLE
+  header_font_size: 0.4
+  subtitle: "Reenvios do app depois de falhas de rede. O normal \xE9 cerca de 5%."
+  subtitle_font_size: 0.15
+  show_metric_name: false
+  y_axis_format: SMART_NUMBER
+  time_format: smart_date
+  force_timestamp_formatting: false
+  conditional_formatting:
+  - column: '% de eventos duplicados'
+    colorScheme: colorWarning
+    operator: "\u2265"
+    targetValue: 6
+  - column: '% de eventos duplicados'
+    colorScheme: colorSuccess
+    operator: "\u2265"
+    targetValue: 10
+  - column: '% de eventos duplicados'
+    colorScheme: colorSuccess
+    operator: <
+    targetValue: 5
+  extra_form_data: {}
+  dashboards:
+  - 2
+query_context: "{\"datasource\":{\"id\":6,\"type\":\"table\"},\"force\":false,\"queries\"\
+  :[{\"filters\":[{\"col\":\"ingestion_timestamp\",\"op\":\"TEMPORAL_RANGE\",\"val\"\
+  :\"No filter\"}],\"extras\":{\"having\":\"\",\"where\":\"\"},\"applied_time_extras\"\
+  :{},\"columns\":[],\"metrics\":[{\"expressionType\":\"SQL\",\"label\":\"% de eventos\
+  \ duplicados\",\"sqlExpression\":\"ROUND(100.0 * (COUNT(*) - COUNT(DISTINCT event_id))\
+  \ / COUNT(*), 1)\"}],\"annotation_layers\":[],\"series_limit\":0,\"group_others_when_limit_reached\"\
+  :false,\"order_desc\":true,\"url_params\":{},\"custom_params\":{},\"custom_form_data\"\
+  :{}}],\"form_data\":{\"datasource\":\"6__table\",\"viz_type\":\"big_number_total\"\
+  ,\"slice_id\":11,\"matrixify_enable\":false,\"matrixify_mode_columns\":\"disabled\"\
+  ,\"matrixify_dimension_selection_mode_columns\":\"members\",\"matrixify_dimension_columns\"\
+  :{\"dimension\":\"\",\"values\":[]},\"matrixify_topn_value_columns\":10,\"matrixify_all_sort_by_columns\"\
+  :\"a_to_z\",\"matrixify_topn_order_columns\":true,\"matrixify_show_column_headers\"\
+  :true,\"matrixify_fit_columns_dynamically\":true,\"matrixify_mode_rows\":\"disabled\"\
+  ,\"matrixify_dimension_selection_mode_rows\":\"members\",\"matrixify_dimension_rows\"\
+  :{\"dimension\":\"\",\"values\":[]},\"matrixify_topn_value_rows\":10,\"matrixify_all_sort_by_rows\"\
+  :\"a_to_z\",\"matrixify_topn_order_rows\":true,\"matrixify_show_row_labels\":true,\"\
+  matrixify_row_height\":300,\"matrixify_charts_per_row\":4,\"matrixify_cell_title_template\"\
+  :\"\",\"metric\":{\"expressionType\":\"SQL\",\"label\":\"% de eventos duplicados\"\
+  ,\"sqlExpression\":\"ROUND(100.0 * (COUNT(*) - COUNT(DISTINCT event_id)) / COUNT(*),\
+  \ 1)\"},\"adhoc_filters\":[{\"clause\":\"WHERE\",\"subject\":\"ingestion_timestamp\"\
+  ,\"operator\":\"TEMPORAL_RANGE\",\"comparator\":\"No filter\",\"expressionType\"\
+  :\"SIMPLE\"}],\"header_font_size\":0.4,\"subtitle\":\"Reenvios do app depois de\
+  \ falhas de rede. O normal \xE9 cerca de 5%.\",\"subtitle_font_size\":0.15,\"show_metric_name\"\
+  :false,\"y_axis_format\":\"SMART_NUMBER\",\"time_format\":\"smart_date\",\"force_timestamp_formatting\"\
+  :false,\"conditional_formatting\":[{\"column\":\"% de eventos duplicados\",\"colorScheme\"\
+  :\"colorWarning\",\"operator\":\"\u2265\",\"targetValue\":6},{\"column\":\"% de\
+  \ eventos duplicados\",\"colorScheme\":\"colorSuccess\",\"operator\":\"\u2265\"\
+  ,\"targetValue\":10},{\"column\":\"% de eventos duplicados\",\"colorScheme\":\"\
+  colorSuccess\",\"operator\":\"<\",\"targetValue\":5}],\"extra_form_data\":{},\"\
+  dashboards\":[2],\"force\":false,\"result_format\":\"json\",\"result_type\":\"full\"\
+  },\"result_format\":\"json\",\"result_type\":\"full\"}"
+cache_timeout: null
+uuid: 3544d699-e26f-46cf-9f38-b4da393ff0f5
+version: 1.0.0
+dataset_uuid: 55ec5436-589a-490d-a074-4d99e60be5e2

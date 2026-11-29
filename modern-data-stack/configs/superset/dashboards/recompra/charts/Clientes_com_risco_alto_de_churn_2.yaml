@@ -1,0 +1,24 @@
+slice_name: Clientes com risco alto de churn
+description: null
+certified_by: null
+certification_details: null
+viz_type: big_number_total
+params:
+  viz_type: big_number_total
+  metric:
+    expressionType: SQL
+    sqlExpression: COUNT(*)
+    label: Clientes
+  adhoc_filters:
+  - expressionType: SQL
+    sqlExpression: churn_risk = 'high'
+    clause: WHERE
+  subheader: "\xFAltima entrega atrasada e sem compra h\xE1 mais de 60 dias"
+  y_axis_format: ',d'
+  time_range: No filter
+  datasource: 5__table
+query_context: null
+cache_timeout: null
+uuid: 633cc82e-d83d-4d89-81d4-df768d4ce8f1
+version: 1.0.0
+dataset_uuid: fe1f2727-6098-43a1-a12d-9d29bc1ef292

@@ -1,0 +1,29 @@
+slice_name: "Recompra em 90 dias (\xFAltimo trimestre fechado)"
+description: null
+certified_by: null
+certification_details: null
+viz_type: big_number
+params:
+  viz_type: big_number
+  x_axis: period_end
+  time_grain_sqla: P3M
+  metric:
+    expressionType: SQL
+    sqlExpression: SUM(repurchasing_customers) * 1.0 / SUM(active_customers)
+    label: Recompra 90d
+  adhoc_filters:
+  - expressionType: SQL
+    sqlExpression: is_complete
+    clause: WHERE
+  compare_lag: 1
+  compare_suffix: vs. trimestre anterior
+  y_axis_format: .1%
+  show_trend_line: true
+  start_y_axis_at_zero: false
+  time_range: No filter
+  datasource: 1__table
+query_context: null
+cache_timeout: null
+uuid: 8f0ec394-5a23-4c7e-9564-f2ad387b8085
+version: 1.0.0
+dataset_uuid: 8db27cdf-3dae-49ee-b866-204f94febd8b

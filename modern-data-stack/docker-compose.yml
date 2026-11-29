@@ -1,40 +1,35 @@
+# Profiles keep the lab light: with no profile, only the core comes up (storage, catalog, Trino, sales_db and
+# Superset). "batch" holds the on-demand jobs (spark_batch, dbt), "streaming" the Kafka path and "airflow" the
+# orchestrator. A service named on the command line (docker compose run --rm dbt ...) enables its own profile.
 services:
 
-  minio:
-    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
-    environment:
-      - MINIO_ROOT_USER=admin
-      - MINIO_ROOT_PASSWORD=impacta2025
-      - MINIO_API_PORT_NUMBER=9000
-      - MINIO_CONSOLE_PORT_NUMBER=9001
-      - MINIO_SCHEME=http
+  # S3-compatible object storage. "weed mini" runs master, volume, filer, S3 gateway and admin UI
+  # in a single process, sized for development; the buckets are created on startup.
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.55
+    command:
+      - mini
+      - -dir=/data
+      - -bucket=bronze,silver,gold
+      - -s3.config=/etc/seaweedfs/s3.json
+      - -s3.port.iceberg=0
+      - -s3.port.lance=0
+      - -webdav=false
+      - -admin.allowInsecureBind
+    volumes:
+      - ./configs/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
     healthcheck:
-      test: [ "CMD", "mc", "admin", "info", "play/" ]
+      test: [ "CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8333/status" ]
       interval: 2s
       timeout: 10s
-      retries: 2
-      start_period: 15s
-    command: server --address ":9000" --console-address ":9001" /data
+      retries: 10
+      start_period: 10s
     networks:
       infra-data-network:
     ports:
-      - "9000:9000"
-      - "9001:9001"
-
-  minio_init:
-    image: minio/mc:latest
-    depends_on:
-      minio:
-        condition: service_healthy
-    restart: "no"
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 admin impacta2025 &&
-      mc admin accesskey create local --name impacta-lab-key --access-key 4PRJYFLGzQYTnOJGH1gA --secret-key ovBkCsqh2cXNkyoteCzQMV5JWCUk5tHfsG1GwYbD &&
-      mc mb -p local/raw local/trusted local/refined
-      "
-    networks:
-      infra-data-network:
+      - "8333:8333"    # S3 API
+      - "8888:8888"    # Filer UI: browse the buckets
+      - "12535:12535"  # Admin UI
 
   trino:
     image: trinodb/trino:latest
@@ -56,6 +51,7 @@ services:
       infra-data-network:
 
   dbt:
+    profiles: [ "batch" ]
     build:
       context: ./configs/dbt
       dockerfile: Dockerfile
@@ -68,7 +64,23 @@ services:
     networks:
       infra-data-network:
 
+  # Gives Airflow a restricted view of the Docker API (create, start and remove containers),
+  # so the DAG can run the spark_batch image without mounting the Docker socket in Airflow itself.
+  docker-proxy:
+    profiles: [ "airflow" ]
+    image: tecnativa/docker-socket-proxy:latest
+    environment:
+      - CONTAINERS=1
+      - IMAGES=1
+      - POST=1
+      - DELETE=1
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      infra-data-network:
+
   airflow_db:
+    profiles: [ "airflow" ]
     image: bitnami/postgresql:latest
     environment:
       - POSTGRES_USER=airflow_user
@@ -84,6 +96,7 @@ services:
       infra-data-network:
 
   airflow_init:
+    profiles: [ "airflow" ]
     build: &airflow-build
       context: ./configs/airflow
       dockerfile: Dockerfile
@@ -97,6 +110,10 @@ services:
       - AIRFLOW__CORE__LOAD_EXAMPLES=false
       - AIRFLOW__WEBSERVER__SECRET_KEY=impacta-modern-data-stack-secret-key
       - DBT_PROFILES_DIR=/opt/dbt_profiles
+      - DOCKER_HOST=tcp://docker-proxy:2375
+      # dbt writes logs and compiled files inside the container, not in the mounted project folder.
+      - DBT_LOG_PATH=/tmp/dbt/logs
+      - DBT_TARGET_PATH=/tmp/dbt/target
     volumes: &airflow-volumes
       - ./volumes/airflow/dags:/opt/airflow/dags
       - ./volumes/airflow/logs:/opt/airflow/logs
@@ -111,6 +128,7 @@ services:
       infra-data-network:
 
   airflow_webserver:
+    profiles: [ "airflow" ]
     build: *airflow-build
     image: *airflow-image
     depends_on:
@@ -131,11 +149,14 @@ services:
       infra-data-network:
 
   airflow_scheduler:
+    profiles: [ "airflow" ]
     build: *airflow-build
     image: *airflow-image
     depends_on:
       airflow_init:
         condition: service_completed_successfully
+      docker-proxy:
+        condition: service_started
     environment: *airflow-environment
     volumes: *airflow-volumes
     command: scheduler
@@ -166,6 +187,7 @@ services:
     volumes:
       - ./volumes/superset/superset-data:/app/superset_home
       - ./configs/superset/setup.sh:/app/setup.sh
+      - ./configs/superset/dashboards:/app/dashboards:ro
     ports:
       - '8088:8088'
     networks:
@@ -208,7 +230,7 @@ services:
         condition: service_completed_successfully
       lakekeeper_db:
         condition: service_healthy
-      minio:
+      seaweedfs:
         condition: service_healthy
     networks:
       infra-data-network:
@@ -237,74 +259,73 @@ services:
       lakekeeper:
         condition: service_healthy
     restart: "no"
+    # Idempotent: a second "up" (for example, to add a layer) finds the work already done and must not fail.
+    entrypoint: [ "/bin/sh", "-c" ]
     command:
-      - -w
-      - "%{http_code}"
-      - "-X"
-      - "POST"
-      - "-v"
-      - "http://lakekeeper:8181/management/v1/bootstrap"
-      - "-H"
-      - "Content-Type: application/json"
-      - "--data"
-      - '{"accept-terms-of-use": true}'
-      - "-o"
-      - "/dev/null"
-      - "--fail-with-body"
+      - |
+        code=$$(curl -s -o /tmp/body -w '%{http_code}' -X POST http://lakekeeper:8181/management/v1/bootstrap -H 'Content-Type: application/json' --data '{"accept-terms-of-use": true}')
+        cat /tmp/body; echo " (HTTP $$code)"
+        [ "$$code" -lt 300 ] || grep -qE 'CatalogAlreadyBootstrapped' /tmp/body
     networks:
       infra-data-network:
 
-  lakekeeper_bootstrap_trusted:
+  lakekeeper_bootstrap_bronze:
     image: curlimages/curl
     depends_on:
       lakekeeper_skip_bootstrap:
         condition: service_completed_successfully
-      minio_init:
-        condition: service_completed_successfully
+      seaweedfs:
+        condition: service_healthy
     restart: "no"
     volumes:
-      - ./configs/lakekeeper/create-warehouse-trusted.json:/tmp/create-warehouse-trusted.json:ro
+      - ./configs/lakekeeper/create-warehouse-bronze.json:/tmp/create-warehouse-bronze.json:ro
+    # Idempotent: a second "up" (for example, to add a layer) finds the work already done and must not fail.
+    entrypoint: [ "/bin/sh", "-c" ]
     command:
-      - -w
-      - "%{http_code}"
-      - "-X"
-      - "POST"
-      - "-v"
-      - "http://lakekeeper:8181/management/v1/warehouse"
-      - "-H"
-      - "Content-Type: application/json"
-      - "--data"
-      - "@/tmp/create-warehouse-trusted.json"
-      - "-o"
-      - "/dev/null"
-      - "--fail-with-body"
+      - |
+        code=$$(curl -s -o /tmp/body -w '%{http_code}' -X POST http://lakekeeper:8181/management/v1/warehouse -H 'Content-Type: application/json' --data @/tmp/create-warehouse-bronze.json)
+        cat /tmp/body; echo " (HTTP $$code)"
+        [ "$$code" -lt 300 ] || grep -qE 'WarehouseNameAlreadyExists|CreateWarehouseStorageProfileOverlap' /tmp/body
     networks:
       infra-data-network:
 
-  lakekeeper_bootstrap_refined:
+  lakekeeper_bootstrap_silver:
     image: curlimages/curl
     depends_on:
       lakekeeper_skip_bootstrap:
         condition: service_completed_successfully
-      minio_init:
-        condition: service_completed_successfully
+      seaweedfs:
+        condition: service_healthy
     restart: "no"
     volumes:
-      - ./configs/lakekeeper/create-warehouse-refined.json:/tmp/create-warehouse-refined.json:ro
+      - ./configs/lakekeeper/create-warehouse-silver.json:/tmp/create-warehouse-silver.json:ro
+    # Idempotent: a second "up" (for example, to add a layer) finds the work already done and must not fail.
+    entrypoint: [ "/bin/sh", "-c" ]
     command:
-      - -w
-      - "%{http_code}"
-      - "-X"
-      - "POST"
-      - "-v"
-      - "http://lakekeeper:8181/management/v1/warehouse"
-      - "-H"
-      - "Content-Type: application/json"
-      - "--data"
-      - "@/tmp/create-warehouse-refined.json"
-      - "-o"
-      - "/dev/null"
-      - "--fail-with-body"
+      - |
+        code=$$(curl -s -o /tmp/body -w '%{http_code}' -X POST http://lakekeeper:8181/management/v1/warehouse -H 'Content-Type: application/json' --data @/tmp/create-warehouse-silver.json)
+        cat /tmp/body; echo " (HTTP $$code)"
+        [ "$$code" -lt 300 ] || grep -qE 'WarehouseNameAlreadyExists|CreateWarehouseStorageProfileOverlap' /tmp/body
+    networks:
+      infra-data-network:
+
+  lakekeeper_bootstrap_gold:
+    image: curlimages/curl
+    depends_on:
+      lakekeeper_skip_bootstrap:
+        condition: service_completed_successfully
+      seaweedfs:
+        condition: service_healthy
+    restart: "no"
+    volumes:
+      - ./configs/lakekeeper/create-warehouse-gold.json:/tmp/create-warehouse-gold.json:ro
+    # Idempotent: a second "up" (for example, to add a layer) finds the work already done and must not fail.
+    entrypoint: [ "/bin/sh", "-c" ]
+    command:
+      - |
+        code=$$(curl -s -o /tmp/body -w '%{http_code}' -X POST http://lakekeeper:8181/management/v1/warehouse -H 'Content-Type: application/json' --data @/tmp/create-warehouse-gold.json)
+        cat /tmp/body; echo " (HTTP $$code)"
+        [ "$$code" -lt 300 ] || grep -qE 'WarehouseNameAlreadyExists|CreateWarehouseStorageProfileOverlap' /tmp/body
     networks:
       infra-data-network:
 
@@ -320,26 +341,6 @@ services:
       timeout: 10s
       retries: 2
       start_period: 10s
-    networks:
-      infra-data-network:
-
-  nifi:
-    image: apache/nifi:2.4.0
-    container_name: nifi
-    ports:
-      - "8443:8443"
-    environment:
-      - NIFI_WEB_HTTPS_PORT=8443
-      - SINGLE_USER_CREDENTIALS_USERNAME=admin
-      - SINGLE_USER_CREDENTIALS_PASSWORD=ctsBtRBKHRAx69EqUghvvgEvjnaLjFEB
-    volumes:
-        - ./configs/nifi/mysql-connector-j-9.3.0.jar:/opt/nifi/nifi-current/lib/mysql-connector-j-9.3.0.jar
-        - ./configs/nifi/postgresql-42.7.5.jar:/opt/nifi/nifi-current/lib/postgresql-42.7.5.jar
-        - ./configs/nifi/nifi-parquet-nar-2.4.0.nar:/opt/nifi/nifi-current/lib/nifi-parquet-nar-2.4.0.nar
-        - ./configs/nifi/nifi-hadoop-libraries-nar-2.4.0.nar:/opt/nifi/nifi-current/lib/nifi-hadoop-libraries-nar-2.4.0.nar
-        - ./volumes/nifi/nifi_data:/opt/nifi/nifi-current/data
-        - ./volumes/nifi/nifi_logs:/opt/nifi/nifi-current/logs
-    restart: unless-stopped
     networks:
       infra-data-network:
 
@@ -365,6 +366,7 @@ services:
       infra-data-network:
 
   kafka:
+    profiles: [ "streaming" ]
     image: apache/kafka:4.3.0
     environment:
       KAFKA_NODE_ID: 1
@@ -378,6 +380,8 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Tópicos criados na primeira mensagem nascem com 3 partições, para o lab mostrar o paralelismo.
+      KAFKA_NUM_PARTITIONS: 3
     healthcheck:
       test: [ "CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092" ]
       interval: 5s
@@ -391,6 +395,7 @@ services:
       infra-data-network:
 
   kafka-ui:
+    profiles: [ "streaming" ]
     image: provectuslabs/kafka-ui:latest
     depends_on:
       kafka:
@@ -403,11 +408,13 @@ services:
     networks:
       infra-data-network:
 
+  # Store checkouts (POS) and app clicks: the two event sources of the omnichannel case.
   pos_producer:
     profiles: [ "streaming" ]
     build:
-      context: ./configs/pos_producer
+      context: ./configs/producers
       dockerfile: Dockerfile
+    command: [ "python", "pos_producer.py" ]
     depends_on:
       kafka:
         condition: service_healthy
@@ -421,6 +428,48 @@ services:
     networks:
       infra-data-network:
 
+  app_producer:
+    profiles: [ "streaming" ]
+    build:
+      context: ./configs/producers
+      dockerfile: Dockerfile
+    command: [ "python", "app_producer.py" ]
+    depends_on:
+      kafka:
+        condition: service_healthy
+      sales_db:
+        condition: service_healthy
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - KAFKA_TOPIC=app_events
+      - SALES_DB_DSN=postgresql://sales_user:sales_pass@sales_db:5432/sales_db
+      - SLEEP_SECONDS=1
+    networks:
+      infra-data-network:
+
+  # Batch ingestion: Spark reads sales_db through JDBC (incremental, by updated_at) and MERGEs into bronze.
+  # Airflow runs it on schedule (DockerOperator); by hand: docker compose run --rm spark_batch
+  spark_batch:
+    profiles: [ "batch" ]
+    build:
+      context: ./configs/spark
+      dockerfile: Dockerfile.batch
+    image: modern-data-stack-spark-batch:latest
+    depends_on:
+      sales_db:
+        condition: service_healthy
+      lakekeeper:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+    environment:
+      - AWS_ACCESS_KEY_ID=4PRJYFLGzQYTnOJGH1gA
+      - AWS_SECRET_ACCESS_KEY=ovBkCsqh2cXNkyoteCzQMV5JWCUk5tHfsG1GwYbD
+    ports:
+      - "4041:4040"
+    networks:
+      infra-data-network:
+
   spark_streaming:
     profiles: [ "streaming" ]
     image: bitnamilegacy/spark:3.5.3
@@ -430,11 +479,12 @@ services:
         condition: service_healthy
       lakekeeper:
         condition: service_healthy
-      minio:
+      seaweedfs:
         condition: service_healthy
     environment:
       - AWS_ACCESS_KEY_ID=4PRJYFLGzQYTnOJGH1gA
       - AWS_SECRET_ACCESS_KEY=ovBkCsqh2cXNkyoteCzQMV5JWCUk5tHfsG1GwYbD
+      - AWS_REGION=local-01
     volumes:
       - ./configs/spark/streaming_app.py:/app/streaming_app.py:ro
       - spark_ivy_cache:/opt/bitnami/spark/.ivy2
@@ -450,6 +500,7 @@ services:
 
 networks:
   infra-data-network:
+    name: modern-data-stack_infra-data-network
 
 volumes:
   spark_ivy_cache:

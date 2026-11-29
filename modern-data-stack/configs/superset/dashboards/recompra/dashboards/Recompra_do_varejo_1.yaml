@@ -1,0 +1,187 @@
+dashboard_title: Recompra do varejo
+description: null
+css: null
+slug: recompra
+certified_by: null
+certification_details: null
+published: true
+uuid: cc3fbc54-055b-4b5d-9507-876b96cfe584
+position:
+  DASHBOARD_VERSION_KEY: v2
+  ROOT_ID:
+    type: ROOT
+    id: ROOT_ID
+    children:
+    - GRID_ID
+  GRID_ID:
+    type: GRID
+    id: GRID_ID
+    children:
+    - ROW-1
+    - ROW-2
+    - ROW-3
+    - ROW-4
+    parents:
+    - ROOT_ID
+  HEADER_ID:
+    id: HEADER_ID
+    type: HEADER
+    meta:
+      text: Recompra do varejo
+  ROW-1:
+    type: ROW
+    id: ROW-1
+    children:
+    - MARKDOWN-guide
+    - CHART-big_repurchase
+    - CHART-big_churn
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  MARKDOWN-guide:
+    type: MARKDOWN
+    id: MARKDOWN-guide
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-1
+    meta:
+      width: 4
+      height: 50
+      code: "### Por que a recompra caiu?\n\n**M\xE9trica:** `repurchase_90d`, clientes\
+        \ com 2 ou mais pedidos nos 90 dias at\xE9 o fechamento do trimestre, entre\
+        \ os que compraram no per\xEDodo. Pedidos cancelados n\xE3o contam. Dono:\
+        \ Marketing.\n\n**Leitura sugerida:**\n1. A recompra caiu no \xFAltimo trimestre?\n\
+        2. Em que regi\xE3o?\n3. Quem recebeu com atraso volta a comprar?\n4. Qual\
+        \ transportadora atrasa?\n5. Quem chamar na campanha?"
+  CHART-big_repurchase:
+    type: CHART
+    id: CHART-big_repurchase
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-1
+    meta:
+      width: 4
+      height: 50
+      chartId: 1
+      uuid: 8f0ec394-5a23-4c7e-9564-f2ad387b8085
+      sliceName: "Recompra em 90 dias (\xFAltimo trimestre fechado)"
+  CHART-big_churn:
+    type: CHART
+    id: CHART-big_churn
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-1
+    meta:
+      width: 4
+      height: 50
+      chartId: 2
+      uuid: 633cc82e-d83d-4d89-81d4-df768d4ce8f1
+      sliceName: Clientes com risco alto de churn
+  ROW-2:
+    type: ROW
+    id: ROW-2
+    children:
+    - CHART-repurchase_by_region
+    - CHART-repurchase_by_delivery
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-repurchase_by_region:
+    type: CHART
+    id: CHART-repurchase_by_region
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-2
+    meta:
+      width: 6
+      height: 60
+      chartId: 3
+      uuid: c4ec7b86-881e-43f6-9e6f-6ac8a601fedc
+      sliceName: "Recompra em 90 dias por regi\xE3o"
+  CHART-repurchase_by_delivery:
+    type: CHART
+    id: CHART-repurchase_by_delivery
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-2
+    meta:
+      width: 6
+      height: 60
+      chartId: 8
+      uuid: 90360b7a-51a8-4f54-9639-d980d9204aff
+      sliceName: 'Voltaram a comprar no trimestre seguinte: entregas de 2026-Q2 no
+        prazo e com atraso'
+  ROW-3:
+    type: ROW
+    id: ROW-3
+    children:
+    - CHART-late_by_carrier
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-late_by_carrier:
+    type: CHART
+    id: CHART-late_by_carrier
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-3
+    meta:
+      width: 12
+      height: 60
+      chartId: 5
+      uuid: de809854-060e-4eb7-97ae-9a68880b8415
+      sliceName: Taxa de atraso por transportadora
+  ROW-4:
+    type: ROW
+    id: ROW-4
+    children:
+    - CHART-churn_list
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    meta:
+      background: BACKGROUND_TRANSPARENT
+  CHART-churn_list:
+    type: CHART
+    id: CHART-churn_list
+    children: []
+    parents:
+    - ROOT_ID
+    - GRID_ID
+    - ROW-4
+    meta:
+      width: 12
+      height: 70
+      chartId: 7
+      uuid: 0ebc6c60-8df7-4c08-b2dd-8343491cbce5
+      sliceName: 'Clientes em risco alto: lista para a campanha'
+metadata:
+  refresh_frequency: 0
+  color_scheme: supersetColors
+  timed_refresh_immune_slices: []
+  expanded_slices: {}
+  label_colors: {}
+  shared_label_colors: []
+  map_label_colors: {}
+  color_scheme_domain: []
+  cross_filters_enabled: true
+theme_uuid: null
+version: 1.0.0
